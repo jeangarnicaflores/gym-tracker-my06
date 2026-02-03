@@ -9,6 +9,8 @@ import {
   SafeAreaView,
   Image,
   Alert,
+  Platform,
+  StatusBar,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { supabase } from '@/lib/supabase';
@@ -255,6 +257,7 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#f9fafb',
+    paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight ?? 0 : 0,
   },
   loadingContainer: {
     flex: 1,
@@ -349,6 +352,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#fff',
     borderTopWidth: 1,
     borderTopColor: '#e5e7eb',
+    paddingBottom: Platform.OS === 'android' ? 52 : 28,
   },
   finishButton: {
     backgroundColor: '#10b981',

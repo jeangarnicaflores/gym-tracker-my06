@@ -341,7 +341,7 @@ export default function HomeScreen() {
             style={styles.headerLogo}
             resizeMode="contain"
           />
-          <Text style={styles.headerTitle}>GymTracker</Text>
+          <Text style={styles.headerTitle}>Tracker-Myss</Text>
         </View>
         <TouchableOpacity onPress={handleSignOut} style={styles.logoutButton}>
           <LogOut size={24} color="#6b7280" />

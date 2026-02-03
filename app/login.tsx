@@ -50,7 +50,7 @@ export default function LoginScreen() {
             style={styles.logo}
             resizeMode="contain"
           />
-          <Text style={styles.title}>GymTracker</Text>
+          <Text style={styles.title}>Tracker-Myss</Text>
           <Text style={styles.subtitle}>Registra tus entrenamientos y sigue tu progreso</Text>
         </View>
 
