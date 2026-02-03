@@ -7,31 +7,302 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   SafeAreaView,
+  Image,
+  Platform,
+  StatusBar,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
 import { Rutina } from '@/types/database.types';
-import { Dumbbell, LogOut } from 'lucide-react-native';
+import { LogOut } from 'lucide-react-native';
+
+const DEFAULT_RUTINAS = [
+  {
+    nombre: 'A',
+    descripcion: 'Entrenamiento de tren superior',
+    orden: 1,
+  },
+  {
+    nombre: 'B',
+    descripcion: 'Entrenamiento de tren inferior',
+    orden: 2,
+  },
+  {
+    nombre: 'C',
+    descripcion: 'Entrenamiento de cuerpo completo',
+    orden: 3,
+  },
+] as const;
+
+const DEFAULT_EJERCICIOS = [
+  {
+    rutina: 'A',
+    nombre: 'Press de Banca',
+    imagen_url:
+      'https://images.pexels.com/photos/3837757/pexels-photo-3837757.jpeg',
+    series: 4,
+    reps: '8-12',
+    orden: 1,
+  },
+  {
+    rutina: 'A',
+    nombre: 'Remo con Barra',
+    imagen_url:
+      'https://images.pexels.com/photos/1552106/pexels-photo-1552106.jpeg',
+    series: 4,
+    reps: '8-12',
+    orden: 2,
+  },
+  {
+    rutina: 'A',
+    nombre: 'Press Militar',
+    imagen_url:
+      'https://images.pexels.com/photos/1431282/pexels-photo-1431282.jpeg',
+    series: 3,
+    reps: '10-12',
+    orden: 3,
+  },
+  {
+    rutina: 'A',
+    nombre: 'Curl de Biceps',
+    imagen_url:
+      'https://images.pexels.com/photos/3490348/pexels-photo-3490348.jpeg',
+    series: 3,
+    reps: '12-15',
+    orden: 4,
+  },
+  {
+    rutina: 'A',
+    nombre: 'Extension de Triceps',
+    imagen_url:
+      'https://images.pexels.com/photos/4162449/pexels-photo-4162449.jpeg',
+    series: 3,
+    reps: '12-15',
+    orden: 5,
+  },
+  {
+    rutina: 'A',
+    nombre: 'Elevaciones Laterales',
+    imagen_url:
+      'https://images.pexels.com/photos/3757376/pexels-photo-3757376.jpeg',
+    series: 3,
+    reps: '12-15',
+    orden: 6,
+  },
+  {
+    rutina: 'A',
+    nombre: 'Encogimientos',
+    imagen_url:
+      'https://images.pexels.com/photos/4162487/pexels-photo-4162487.jpeg',
+    series: 3,
+    reps: '15-20',
+    orden: 7,
+  },
+  {
+    rutina: 'B',
+    nombre: 'Sentadillas',
+    imagen_url:
+      'https://images.pexels.com/photos/1552242/pexels-photo-1552242.jpeg',
+    series: 4,
+    reps: '8-12',
+    orden: 1,
+  },
+  {
+    rutina: 'B',
+    nombre: 'Peso Muerto',
+    imagen_url:
+      'https://images.pexels.com/photos/3490383/pexels-photo-3490383.jpeg',
+    series: 4,
+    reps: '6-10',
+    orden: 2,
+  },
+  {
+    rutina: 'B',
+    nombre: 'Prensa de Piernas',
+    imagen_url:
+      'https://images.pexels.com/photos/4164761/pexels-photo-4164761.jpeg',
+    series: 3,
+    reps: '10-15',
+    orden: 3,
+  },
+  {
+    rutina: 'B',
+    nombre: 'Curl Femoral',
+    imagen_url:
+      'https://images.pexels.com/photos/4162451/pexels-photo-4162451.jpeg',
+    series: 3,
+    reps: '12-15',
+    orden: 4,
+  },
+  {
+    rutina: 'B',
+    nombre: 'Extension de Cuadriceps',
+    imagen_url:
+      'https://images.pexels.com/photos/4162485/pexels-photo-4162485.jpeg',
+    series: 3,
+    reps: '12-15',
+    orden: 5,
+  },
+  {
+    rutina: 'B',
+    nombre: 'Elevacion de Pantorrillas',
+    imagen_url:
+      'https://images.pexels.com/photos/4162452/pexels-photo-4162452.jpeg',
+    series: 4,
+    reps: '15-20',
+    orden: 6,
+  },
+  {
+    rutina: 'C',
+    nombre: 'Sentadilla con Barra',
+    imagen_url:
+      'https://images.pexels.com/photos/1552242/pexels-photo-1552242.jpeg',
+    series: 3,
+    reps: '10-12',
+    orden: 1,
+  },
+  {
+    rutina: 'C',
+    nombre: 'Press de Banca Inclinado',
+    imagen_url:
+      'https://images.pexels.com/photos/3837757/pexels-photo-3837757.jpeg',
+    series: 3,
+    reps: '10-12',
+    orden: 2,
+  },
+  {
+    rutina: 'C',
+    nombre: 'Dominadas',
+    imagen_url:
+      'https://images.pexels.com/photos/1552249/pexels-photo-1552249.jpeg',
+    series: 3,
+    reps: '8-12',
+    orden: 3,
+  },
+  {
+    rutina: 'C',
+    nombre: 'Peso Muerto Rumano',
+    imagen_url:
+      'https://images.pexels.com/photos/3490383/pexels-photo-3490383.jpeg',
+    series: 3,
+    reps: '10-12',
+    orden: 4,
+  },
+  {
+    rutina: 'C',
+    nombre: 'Press Arnold',
+    imagen_url:
+      'https://images.pexels.com/photos/1431282/pexels-photo-1431282.jpeg',
+    series: 3,
+    reps: '10-12',
+    orden: 5,
+  },
+  {
+    rutina: 'C',
+    nombre: 'Fondos en Paralelas',
+    imagen_url:
+      'https://images.pexels.com/photos/4162449/pexels-photo-4162449.jpeg',
+    series: 3,
+    reps: '10-15',
+    orden: 6,
+  },
+  {
+    rutina: 'C',
+    nombre: 'Plancha',
+    imagen_url:
+      'https://images.pexels.com/photos/4162487/pexels-photo-4162487.jpeg',
+    series: 3,
+    reps: '30-60s',
+    orden: 7,
+  },
+] as const;
 
 export default function HomeScreen() {
   const [rutinas, setRutinas] = useState<Rutina[]>([]);
   const [loading, setLoading] = useState(true);
   const router = useRouter();
-  const { signOut } = useAuth();
+  const { signOut, user } = useAuth();
 
   useEffect(() => {
-    loadRutinas();
-  }, []);
+    if (user) {
+      loadRutinas();
+    }
+  }, [user]);
+
+  const seedRutinasIfNeeded = async (): Promise<boolean> => {
+    if (!user) return false;
+
+    const { data: existing } = await supabase
+      .from('rutinas')
+      .select('id')
+      .eq('user_id', user.id)
+      .limit(1);
+
+    if (existing && existing.length > 0) {
+      return false;
+    }
+
+    const { data: rutinasInserted, error: rutinasError } = await supabase
+      .from('rutinas')
+      .insert(
+        DEFAULT_RUTINAS.map((rutina) => ({
+          ...rutina,
+          user_id: user.id,
+        }))
+      )
+      .select('id, nombre');
+
+    if (rutinasError || !rutinasInserted) {
+      return false;
+    }
+
+    const rutinaIdByNombre = new Map(
+      rutinasInserted.map((rutina) => [rutina.nombre, rutina.id])
+    );
+
+    const ejerciciosToInsert = DEFAULT_EJERCICIOS.map((ejercicio) => ({
+      rutina_id: rutinaIdByNombre.get(ejercicio.rutina) ?? '',
+      nombre: ejercicio.nombre,
+      imagen_url: ejercicio.imagen_url,
+      series: ejercicio.series,
+      reps: ejercicio.reps,
+      orden: ejercicio.orden,
+    })).filter((ejercicio) => ejercicio.rutina_id);
+
+    if (ejerciciosToInsert.length > 0) {
+      await supabase.from('ejercicios').insert(ejerciciosToInsert);
+    }
+
+    return true;
+  };
 
   const loadRutinas = async () => {
-    const { data, error } = await supabase
+    if (!user) return;
+    setLoading(true);
+
+    const { data } = await supabase
       .from('rutinas')
       .select('*')
+      .eq('user_id', user.id)
       .order('orden', { ascending: true });
 
-    if (data) {
+    if (data && data.length > 0) {
       setRutinas(data);
+      setLoading(false);
+      return;
+    }
+
+    const seeded = await seedRutinasIfNeeded();
+    if (seeded) {
+      const { data: seededRutinas } = await supabase
+        .from('rutinas')
+        .select('*')
+        .eq('user_id', user.id)
+        .order('orden', { ascending: true });
+      setRutinas(seededRutinas ?? []);
+    } else {
+      setRutinas([]);
     }
     setLoading(false);
   };
@@ -65,7 +336,11 @@ export default function HomeScreen() {
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
         <View style={styles.headerContent}>
-          <Dumbbell size={32} color="#3b82f6" strokeWidth={2} />
+          <Image
+            source={require('../../assets/images/gymtracker-logo-mayisus.png')}
+            style={styles.headerLogo}
+            resizeMode="contain"
+          />
           <Text style={styles.headerTitle}>GymTracker</Text>
         </View>
         <TouchableOpacity onPress={handleSignOut} style={styles.logoutButton}>
@@ -115,6 +390,7 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#f9fafb',
+    paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight ?? 0 : 0,
   },
   loadingContainer: {
     flex: 1,
@@ -135,6 +411,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
+  },
+  headerLogo: {
+    width: 28,
+    height: 28,
   },
   headerTitle: {
     fontSize: 24,

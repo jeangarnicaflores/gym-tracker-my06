@@ -2,11 +2,31 @@ export interface Profile {
   id: string;
   user_id: string;
   email: string;
+  rut: string | null;
+  nombre: string | null;
+  edad: number | null;
+  sexo: string | null;
+  peso_kg: number | null;
+  altura_cm: number | null;
+  created_at: string;
+}
+
+export interface Usuario {
+  id: string;
+  rut: string;
+  password_hash: string;
+  email: string | null;
+  nombre: string | null;
+  edad: number | null;
+  sexo: string | null;
+  peso_kg: number | null;
+  altura_cm: number | null;
   created_at: string;
 }
 
 export interface Rutina {
   id: string;
+  user_id: string;
   nombre: string;
   descripcion: string;
   orden: number;

@@ -1,79 +1,90 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import { Session, User } from '@supabase/supabase-js';
 import { supabase } from '@/lib/supabase';
 
+export type LocalUser = {
+  id: string;
+  email?: string | null;
+  rut?: string | null;
+  nombre?: string | null;
+  edad?: number | null;
+  sexo?: string | null;
+  peso_kg?: number | null;
+  altura_cm?: number | null;
+};
+
 interface AuthContextType {
-  session: Session | null;
-  user: User | null;
+  user: LocalUser | null;
   loading: boolean;
-  signIn: (email: string, password: string) => Promise<{ error: any }>;
-  signUp: (email: string, password: string) => Promise<{ error: any }>;
+  signIn: (rut: string, password: string) => Promise<{ error: any }>;
   signOut: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [session, setSession] = useState<Session | null>(null);
-  const [user, setUser] = useState<User | null>(null);
+  const [user, setUser] = useState<LocalUser | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session);
-      setUser(session?.user ?? null);
+    const init = async () => {
+      const { data } = await supabase.auth.getSession();
+      setUser(mapSessionUser(data.session?.user));
       setLoading(false);
-    });
+    };
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(
+    init();
+
+    const { data: authListener } = supabase.auth.onAuthStateChange(
       (_event, session) => {
-        (async () => {
-          setSession(session);
-          setUser(session?.user ?? null);
-
-          if (session?.user) {
-            const { data: profile } = await supabase
-              .from('profiles')
-              .select('*')
-              .eq('user_id', session.user.id)
-              .maybeSingle();
-
-            if (!profile) {
-              await supabase.from('profiles').insert({
-                user_id: session.user.id,
-                email: session.user.email!,
-              });
-            }
-          }
-        })();
+        setUser(mapSessionUser(session?.user));
       }
     );
 
-    return () => subscription.unsubscribe();
+    return () => {
+      authListener.subscription.unsubscribe();
+    };
   }, []);
 
-  const signIn = async (email: string, password: string) => {
-    const { error } = await supabase.auth.signInWithPassword({
-      email,
-      password,
-    });
-    return { error };
-  };
+  const normalizeRut = (value: string) =>
+    value
+      .trim()
+      .toLowerCase()
+      .replace(/\./g, '')
+      .replace(/-/g, '');
 
-  const signUp = async (email: string, password: string) => {
-    const { error } = await supabase.auth.signUp({
+  const rutToEmail = (rut: string) => `${normalizeRut(rut)}@gym.local`;
+
+  const mapSessionUser = (sessionUser?: { id: string; email?: string | null }) =>
+    sessionUser
+      ? {
+          id: sessionUser.id,
+          email: sessionUser.email ?? null,
+          rut: sessionUser.email ? sessionUser.email.split('@')[0] : null,
+        }
+      : null;
+
+  const signIn = async (rut: string, password: string) => {
+    const email = rutToEmail(rut);
+    const { data, error } = await supabase.auth.signInWithPassword({
       email,
       password,
     });
-    return { error };
+
+    if (error) {
+      return { error };
+    }
+
+    setUser(mapSessionUser(data.user ?? undefined));
+    return { error: null };
   };
 
   const signOut = async () => {
     await supabase.auth.signOut();
+    setUser(null);
   };
 
   return (
-    <AuthContext.Provider value={{ session, user, loading, signIn, signUp, signOut }}>
+    <AuthContext.Provider value={{ user, loading, signIn, signOut }}>
       {children}
     </AuthContext.Provider>
   );

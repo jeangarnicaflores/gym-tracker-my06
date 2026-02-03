@@ -6,7 +6,7 @@ import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { View, ActivityIndicator, StyleSheet } from 'react-native';
 
 function RootLayoutNav() {
-  const { session, loading } = useAuth();
+  const { user, loading } = useAuth();
   const segments = useSegments();
   const router = useRouter();
 
@@ -15,12 +15,12 @@ function RootLayoutNav() {
 
     const inAuthGroup = segments[0] === '(tabs)' || segments[0] === 'rutina';
 
-    if (!session && inAuthGroup) {
+    if (!user && inAuthGroup) {
       router.replace('/login');
-    } else if (session && !inAuthGroup && segments[0] !== 'rutina') {
+    } else if (user && !inAuthGroup && segments[0] !== 'rutina') {
       router.replace('/(tabs)');
     }
-  }, [session, loading, segments]);
+  }, [user, loading, segments]);
 
   if (loading) {
     return (

@@ -8,31 +8,28 @@ import {
   KeyboardAvoidingView,
   Platform,
   ActivityIndicator,
+  Image,
 } from 'react-native';
 import { useAuth } from '@/context/AuthContext';
-import { Dumbbell } from 'lucide-react-native';
 
 export default function LoginScreen() {
-  const [email, setEmail] = useState('');
+  const [rut, setRut] = useState('');
   const [password, setPassword] = useState('');
-  const [isSignUp, setIsSignUp] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const { signIn, signUp } = useAuth();
+  const { signIn } = useAuth();
 
   const handleSubmit = async () => {
     setError('');
     setLoading(true);
 
-    if (!email || !password) {
+    if (!rut || !password) {
       setError('Por favor completa todos los campos');
       setLoading(false);
       return;
     }
 
-    const { error: authError } = isSignUp
-      ? await signUp(email, password)
-      : await signIn(email, password);
+    const { error: authError } = await signIn(rut, password);
 
     if (authError) {
       setError(authError.message);
@@ -48,22 +45,24 @@ export default function LoginScreen() {
     >
       <View style={styles.content}>
         <View style={styles.header}>
-          <Dumbbell size={48} color="#3b82f6" strokeWidth={2} />
+          <Image
+            source={require('../assets/images/gymtracker-logo-mayisus.png')}
+            style={styles.logo}
+            resizeMode="contain"
+          />
           <Text style={styles.title}>GymTracker</Text>
-          <Text style={styles.subtitle}>
-            Registra tus entrenamientos y sigue tu progreso
-          </Text>
+          <Text style={styles.subtitle}>Registra tus entrenamientos y sigue tu progreso</Text>
         </View>
 
         <View style={styles.form}>
           <TextInput
             style={styles.input}
-            placeholder="Email"
+            placeholder="RUT (sin puntos ni guion)"
             placeholderTextColor="#9ca3af"
-            value={email}
-            onChangeText={setEmail}
+            value={rut}
+            onChangeText={setRut}
             autoCapitalize="none"
-            keyboardType="email-address"
+            keyboardType="default"
           />
 
           <TextInput
@@ -77,26 +76,8 @@ export default function LoginScreen() {
 
           {error ? <Text style={styles.error}>{error}</Text> : null}
 
-          <TouchableOpacity
-            style={styles.button}
-            onPress={handleSubmit}
-            disabled={loading}
-          >
-            {loading ? (
-              <ActivityIndicator color="#fff" />
-            ) : (
-              <Text style={styles.buttonText}>
-                {isSignUp ? 'Crear Cuenta' : 'Iniciar Sesión'}
-              </Text>
-            )}
-          </TouchableOpacity>
-
-          <TouchableOpacity onPress={() => setIsSignUp(!isSignUp)}>
-            <Text style={styles.switchText}>
-              {isSignUp
-                ? '¿Ya tienes cuenta? Inicia sesión'
-                : '¿No tienes cuenta? Regístrate'}
-            </Text>
+          <TouchableOpacity style={styles.button} onPress={handleSubmit} disabled={loading}>
+            {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>Iniciar Sesión</Text>}
           </TouchableOpacity>
         </View>
       </View>
@@ -118,16 +99,21 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 40,
   },
+  logo: {
+    width: 110,
+    height: 110,
+    marginBottom: 12,
+  },
   title: {
     fontSize: 32,
     fontWeight: '700',
     color: '#111827',
-    marginTop: 16,
+    marginTop: 8,
   },
   subtitle: {
     fontSize: 16,
     color: '#6b7280',
-    marginTop: 8,
+    marginTop: 4,
     textAlign: 'center',
   },
   form: {
@@ -155,12 +141,6 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontSize: 16,
     fontWeight: '600',
-  },
-  switchText: {
-    color: '#3b82f6',
-    textAlign: 'center',
-    marginTop: 16,
-    fontSize: 14,
   },
   error: {
     color: '#ef4444',

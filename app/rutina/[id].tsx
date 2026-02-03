@@ -29,14 +29,17 @@ export default function RutinaDetailScreen() {
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    loadRutinaData();
-  }, [id]);
+    if (user && id) {
+      loadRutinaData();
+    }
+  }, [id, user]);
 
   const loadRutinaData = async () => {
     const { data: rutinaData } = await supabase
       .from('rutinas')
       .select('*')
       .eq('id', id)
+      .eq('user_id', user!.id)
       .single();
 
     const { data: ejerciciosData } = await supabase
