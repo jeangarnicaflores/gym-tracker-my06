@@ -1,5 +1,8 @@
 # GYM-Tracker-my06
 
+## Link de descarga
+https://expo.dev/accounts/mayisus6/projects/bolt-expo-nativewind/builds/3f1ecb4b-d823-4cd7-8420-67f1aaae298a
+
 Aplicación móvil de seguimiento de rutinas de gimnasio con Expo y Supabase.
 
 ## 🎯 Objetivo

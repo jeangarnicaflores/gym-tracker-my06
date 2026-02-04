@@ -11,14 +11,29 @@
     "ios": {
       "supportsTablet": true
     },
+    "android": {
+      "package": "com.mario.tracker.my06",
+      "versionCode": 1
+    },
     "web": {
       "bundler": "metro",
       "output": "single",
       "favicon": "./assets/images/gymtracker-logo-mayisus.png"
     },
-    "plugins": ["expo-router", "expo-font", "expo-web-browser"],
+    "plugins": [
+      "expo-router",
+      "expo-font",
+      "expo-web-browser"
+    ],
     "experiments": {
       "typedRoutes": true
-    }
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "0cb4d13e-a6fc-4f96-85d3-f696be1e1e99"
+      }
+    },
+    "owner": "mayisus6"
   }
 }

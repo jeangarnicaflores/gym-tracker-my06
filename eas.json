@@ -1,0 +1,18 @@
+{
+  "cli": {
+    "appVersionSource": "local"
+  },
+  "build": {
+    "apk": {
+      "android": {
+        "buildType": "apk"
+      },
+      "distribution": "internal",
+      "env": {
+        "EXPO_PUBLIC_SUPABASE_URL": "https://ronscgwbncrudquhyrey.supabase.co",
+        "EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY": "sb_publishable_GbRQ4TcSceF55fU_ZTqrKA_4y5f5CBp",
+        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJvbnNjZ3dibmNydWRxdWh5cmV5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzAxMjU4NTIsImV4cCI6MjA4NTcwMTg1Mn0.ZCy6npJ6shrVnD9Sh_V2cO3Q8IX54pCEIKMkROtuwRU"
+      }
+    }
+  }
+}
