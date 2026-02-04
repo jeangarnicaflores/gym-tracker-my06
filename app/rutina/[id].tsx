@@ -8,6 +8,7 @@ import {
   ActivityIndicator,
   SafeAreaView,
   Image,
+  ImageSourcePropType,
   Alert,
   Platform,
   StatusBar,
@@ -17,6 +18,76 @@ import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
 import { Rutina, Ejercicio } from '@/types/database.types';
 import { ArrowLeft, Check } from 'lucide-react-native';
+
+const LOCAL_EXERCISE_IMAGES: Record<string, ImageSourcePropType> = {
+  'assets/images/Rutina A usuario1/Press de pecho en máquina.png': require('../../assets/images/Rutina A usuario1/Press de pecho en máquina.png'),
+  'assets/images/Rutina A usuario1/Pec Fly (Mariposa).png': require('../../assets/images/Rutina A usuario1/Pec Fly (Mariposa).png'),
+  'assets/images/Rutina A usuario1/Press de hombros en máquina.png': require('../../assets/images/Rutina A usuario1/Press de hombros en máquina.png'),
+  'assets/images/Rutina A usuario1/Elevaciones laterales en máquina.png': require('../../assets/images/Rutina A usuario1/Elevaciones laterales en máquina.png'),
+  'assets/images/Rutina A usuario1/Tríceps en polea.png': require('../../assets/images/Rutina A usuario1/Tríceps en polea.png'),
+  'assets/images/Rutina A usuario1/Crunch abdominal en máquina.png': require('../../assets/images/Rutina A usuario1/Crunch abdominal en máquina.png'),
+  'assets/images/Rutina B usuario1/Crunch abdominal en máquina.png': require('../../assets/images/Rutina B usuario1/Crunch abdominal en máquina.png'),
+  'assets/images/Rutina B usuario1/Curl de bíceps en máquina.png': require('../../assets/images/Rutina B usuario1/Curl de bíceps en máquina.png'),
+  'assets/images/Rutina B usuario1/Curl martillo en polea.png': require('../../assets/images/Rutina B usuario1/Curl martillo en polea.png'),
+  'assets/images/Rutina B usuario1/Face Pull.png': require('../../assets/images/Rutina B usuario1/Face Pull.png'),
+  'assets/images/Rutina B usuario1/Jalón al pecho.png': require('../../assets/images/Rutina B usuario1/Jalón al pecho.png'),
+  'assets/images/Rutina B usuario1/Remo en máquina con palanca.png': require('../../assets/images/Rutina B usuario1/Remo en máquina con palanca.png'),
+  'assets/images/Rutina C usuario1/Curl femoral sentado.webp': require('../../assets/images/Rutina C usuario1/Curl femoral sentado.webp'),
+  'assets/images/Rutina C usuario1/Extensión de cuádriceps.png': require('../../assets/images/Rutina C usuario1/Extensión de cuádriceps.png'),
+  'assets/images/Rutina C usuario1/Prensa de piernas.png': require('../../assets/images/Rutina C usuario1/Prensa de piernas.png'),
+  'assets/images/Rutina C usuario1/Press de hombros en máquina.png': require('../../assets/images/Rutina C usuario1/Press de hombros en máquina.png'),
+  'assets/images/Rutina C usuario1/Remo al menton en polea.png': require('../../assets/images/Rutina C usuario1/Remo al menton en polea.png'),
+  'assets/images/Rutina C usuario1/Remo en máquina con palanca.png': require('../../assets/images/Rutina C usuario1/Remo al menton en polea.png'),
+};
+
+const LOCAL_EXERCISE_IMAGES_BY_NAME: Record<string, ImageSourcePropType> = {
+  'Press de pecho en maquina': LOCAL_EXERCISE_IMAGES['assets/images/Rutina A usuario1/Press de pecho en máquina.png'],
+  'Press de pecho en máquina': LOCAL_EXERCISE_IMAGES['assets/images/Rutina A usuario1/Press de pecho en máquina.png'],
+  'Pec Fly (Mariposa)': LOCAL_EXERCISE_IMAGES['assets/images/Rutina A usuario1/Pec Fly (Mariposa).png'],
+  'Press de hombros en maquina': LOCAL_EXERCISE_IMAGES['assets/images/Rutina A usuario1/Press de hombros en máquina.png'],
+  'Press de hombros en máquina': LOCAL_EXERCISE_IMAGES['assets/images/Rutina A usuario1/Press de hombros en máquina.png'],
+  'Elevaciones laterales en maquina': LOCAL_EXERCISE_IMAGES['assets/images/Rutina A usuario1/Elevaciones laterales en máquina.png'],
+  'Elevaciones laterales en máquina': LOCAL_EXERCISE_IMAGES['assets/images/Rutina A usuario1/Elevaciones laterales en máquina.png'],
+  'Triceps en polea': LOCAL_EXERCISE_IMAGES['assets/images/Rutina A usuario1/Tríceps en polea.png'],
+  'Tríceps en polea': LOCAL_EXERCISE_IMAGES['assets/images/Rutina A usuario1/Tríceps en polea.png'],
+  'Crunch abdominal en maquina': LOCAL_EXERCISE_IMAGES['assets/images/Rutina A usuario1/Crunch abdominal en máquina.png'],
+  'Crunch abdominal en máquina': LOCAL_EXERCISE_IMAGES['assets/images/Rutina A usuario1/Crunch abdominal en máquina.png'],
+  'Jalon al pecho (polea alta)': LOCAL_EXERCISE_IMAGES['assets/images/Rutina B usuario1/Jalón al pecho.png'],
+  'Jalón al pecho': LOCAL_EXERCISE_IMAGES['assets/images/Rutina B usuario1/Jalón al pecho.png'],
+  'Remo en maquina con palanca': LOCAL_EXERCISE_IMAGES['assets/images/Rutina B usuario1/Remo en máquina con palanca.png'],
+  'Remo en máquina con palanca': LOCAL_EXERCISE_IMAGES['assets/images/Rutina B usuario1/Remo en máquina con palanca.png'],
+  'Face Pull (polea alta)': LOCAL_EXERCISE_IMAGES['assets/images/Rutina B usuario1/Face Pull.png'],
+  'Face Pull': LOCAL_EXERCISE_IMAGES['assets/images/Rutina B usuario1/Face Pull.png'],
+  'Curl de biceps en maquina': LOCAL_EXERCISE_IMAGES['assets/images/Rutina B usuario1/Curl de bíceps en máquina.png'],
+  'Curl de bíceps en máquina': LOCAL_EXERCISE_IMAGES['assets/images/Rutina B usuario1/Curl de bíceps en máquina.png'],
+  'Curl martillo en polea': LOCAL_EXERCISE_IMAGES['assets/images/Rutina B usuario1/Curl martillo en polea.png'],
+  'Prensa de piernas': LOCAL_EXERCISE_IMAGES['assets/images/Rutina C usuario1/Prensa de piernas.png'],
+  'Extension de cuadriceps': LOCAL_EXERCISE_IMAGES['assets/images/Rutina C usuario1/Extensión de cuádriceps.png'],
+  'Extensión de cuádriceps': LOCAL_EXERCISE_IMAGES['assets/images/Rutina C usuario1/Extensión de cuádriceps.png'],
+  'Curl femoral sentado': LOCAL_EXERCISE_IMAGES['assets/images/Rutina C usuario1/Curl femoral sentado.webp'],
+  'Remo al menton en polea': LOCAL_EXERCISE_IMAGES['assets/images/Rutina C usuario1/Remo al menton en polea.png'],
+  'Remo al mentón en polea': LOCAL_EXERCISE_IMAGES['assets/images/Rutina C usuario1/Remo al menton en polea.png'],
+};
+
+const resolveExerciseImage = (
+  imagenUrl?: string | null,
+  nombre?: string | null
+): ImageSourcePropType | null => {
+  if (imagenUrl) {
+    if (/^https?:\/\//i.test(imagenUrl)) {
+      return { uri: imagenUrl };
+    }
+    const localFromUrl = LOCAL_EXERCISE_IMAGES[imagenUrl];
+    if (localFromUrl) return localFromUrl;
+  }
+
+  if (nombre) {
+    const localFromName = LOCAL_EXERCISE_IMAGES_BY_NAME[nombre];
+    if (localFromName) return localFromName;
+  }
+
+  return null;
+};
 
 export default function RutinaDetailScreen() {
   const { id } = useLocalSearchParams();
@@ -181,6 +252,10 @@ export default function RutinaDetailScreen() {
       <ScrollView style={styles.content}>
         {ejercicios.map((ejercicio) => {
           const isCompleted = completedExercises.has(ejercicio.id);
+          const imageSource = resolveExerciseImage(
+            ejercicio.imagen_url,
+            ejercicio.nombre
+          );
           return (
             <TouchableOpacity
               key={ejercicio.id}
@@ -190,11 +265,8 @@ export default function RutinaDetailScreen() {
               ]}
               onPress={() => toggleExercise(ejercicio.id)}
             >
-              {ejercicio.imagen_url ? (
-                <Image
-                  source={{ uri: ejercicio.imagen_url }}
-                  style={styles.ejercicioImage}
-                />
+              {imageSource ? (
+                <Image source={imageSource} style={styles.ejercicioImage} />
               ) : (
                 <View style={styles.ejercicioImagePlaceholder} />
               )}
