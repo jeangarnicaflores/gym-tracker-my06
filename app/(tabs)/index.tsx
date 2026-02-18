@@ -218,17 +218,283 @@ const DEFAULT_EJERCICIOS = [
   },
 ] as const;
 
+const CUSTOM_RUTINAS_usuario2 = [
+  {
+    nombre: 'A',
+    descripcion: 'Lunes - Pecho, Espalda, Hombros, Tríceps',
+    orden: 1,
+  },
+  {
+    nombre: 'B',
+    descripcion: 'Martes - Piernas y Abdomen',
+    orden: 2,
+  },
+  {
+    nombre: 'C',
+    descripcion: 'Miércoles - Espalda, Pecho Superior, Hombros, Bíceps',
+    orden: 3,
+  },
+  {
+    nombre: 'D',
+    descripcion: 'Jueves - Piernas y Core',
+    orden: 4,
+  },
+] as const;
+
+const CUSTOM_EJERCICIOS_usuario2 = [
+  {
+    rutina: 'A',
+    nombre: 'Press de Banca (Mancuerna o Barra)',
+    imagen_url:
+      'assets/images/Rutina A usuario2/Press de Banca (Mancuerna o Barra).png',
+    series: 3,
+    reps: '8-10',
+    orden: 1,
+  },
+  {
+    rutina: 'A',
+    nombre: 'Remo en Máquina o Polea Baja',
+    imagen_url:
+      'assets/images/Rutina A usuario2/Remo en Máquina o Polea Baja.png',
+    series: 3,
+    reps: '10-12',
+    orden: 2,
+  },
+  {
+    rutina: 'A',
+    nombre: 'Press Militar (Mancuerna o Máquina)',
+    imagen_url:
+      'assets/images/Rutina A usuario2/Press Militar (Mancuerna o Máquina).png',
+    series: 3,
+    reps: '10',
+    orden: 3,
+  },
+  {
+    rutina: 'A',
+    nombre: 'Aperturas en Peck Deck',
+    imagen_url:
+      'assets/images/Rutina A usuario2/Aperturas en Peck Deck (Máquina).png',
+    series: 3,
+    reps: '12-15',
+    orden: 4,
+  },
+  {
+    rutina: 'A',
+    nombre: 'Tríceps en Polea Alta',
+    imagen_url:
+      'assets/images/Rutina A usuario2/Tríceps en Polea Alta.png',
+    series: 3,
+    reps: '12-15',
+    orden: 5,
+  },
+  {
+    rutina: 'B',
+    nombre: 'Prensa de Piernas 45',
+    imagen_url: 'assets/images/Rutina B usuario2/Prensa de Piernas 45.png',
+    series: 3,
+    reps: '10-12',
+    orden: 1,
+  },
+  {
+    rutina: 'B',
+    nombre: 'Extensión de Cuádriceps',
+    imagen_url:
+      'assets/images/Rutina B usuario2/Extensión de cuádriceps.png',
+    series: 3,
+    reps: '12-15',
+    orden: 2,
+  },
+  {
+    rutina: 'B',
+    nombre: 'Curl Femoral',
+    imagen_url: 'assets/images/Rutina B usuario2/Curl femoral sentado.webp',
+    series: 3,
+    reps: '12',
+    orden: 3,
+  },
+  {
+    rutina: 'B',
+    nombre: 'Puntillas en Máquina',
+    imagen_url:
+      'assets/images/Rutina B usuario2/Puntillas en Máquina o Prensa.png',
+    series: 4,
+    reps: '15',
+    orden: 4,
+  },
+  {
+    rutina: 'B',
+    nombre: 'Abdominales: Crunch en Polea',
+    imagen_url:
+      'assets/images/Rutina B usuario2/Abdominales Crunch en polea.png',
+    series: 3,
+    reps: '15',
+    orden: 5,
+  },
+  {
+    rutina: 'C',
+    nombre: 'Jalón al Pecho',
+    imagen_url: 'assets/images/Rutina C usuario2/Jalón al pecho.png',
+    series: 3,
+    reps: '10-12',
+    orden: 1,
+  },
+  {
+    rutina: 'C',
+    nombre: 'Press Superior (Mancuerna o Máquina)',
+    imagen_url:
+      'assets/images/Rutina C usuario2/Press Superior (Mancuerna o Máquina).png',
+    series: 3,
+    reps: '10-12',
+    orden: 2,
+  },
+  {
+    rutina: 'C',
+    nombre: 'Remo a Una Mano con Mancuerna',
+    imagen_url:
+      'assets/images/Rutina C usuario2/Remo a una mano con mancuerna.png',
+    series: 3,
+    reps: '10 por lado',
+    orden: 3,
+  },
+  {
+    rutina: 'C',
+    nombre: 'Elevaciones Laterales',
+    imagen_url:
+      'assets/images/Rutina C usuario2/Elevaciones Laterales (Mancuernas).png',
+    series: 4,
+    reps: '15',
+    orden: 4,
+  },
+  {
+    rutina: 'C',
+    nombre: 'Curl de Bíceps (Barra Z o Mancuerna)',
+    imagen_url:
+      'assets/images/Rutina C usuario2/Curl de Bíceps (Barra Z o Mancuerna).png',
+    series: 3,
+    reps: '12',
+    orden: 5,
+  },
+  {
+    rutina: 'D',
+    nombre: 'Peso Muerto Rumano',
+    imagen_url:
+      'assets/images/Rutina D usuario2/Peso Muerto Rumano (Mancuerna).png',
+    series: 3,
+    reps: '10-12',
+    orden: 1,
+  },
+  {
+    rutina: 'D',
+    nombre: 'Zancadas (Lunges)',
+    imagen_url: 'assets/images/Rutina D usuario2/Zancadas (Lunges).png',
+    series: 3,
+    reps: '10 por pierna',
+    orden: 2,
+  },
+  {
+    rutina: 'D',
+    nombre: 'Abductores en Máquina',
+    imagen_url:
+      'assets/images/Rutina D usuario2/Abductores en máquina.png',
+    series: 3,
+    reps: '15',
+    orden: 3,
+  },
+  {
+    rutina: 'D',
+    nombre: 'Elevación de Piernas Colgado',
+    imagen_url:
+      'assets/images/Rutina D usuario2/Elevación de piernas colgado.png',
+    series: 3,
+    reps: 'Fallo',
+    orden: 4,
+  },
+  {
+    rutina: 'D',
+    nombre: 'Plancha Abdominal',
+    imagen_url:
+      'assets/images/Rutina D usuario2/Plancha Abdominal (Plank).png',
+    series: 3,
+    reps: '45-60s',
+    orden: 5,
+  },
+] as const;
+
 export default function HomeScreen() {
   const [rutinas, setRutinas] = useState<Rutina[]>([]);
   const [loading, setLoading] = useState(true);
   const router = useRouter();
   const { signOut, user } = useAuth();
+  const isCustomUserusuario2 = user?.rut === 'usuario2';
 
   useEffect(() => {
     if (user) {
       loadRutinas();
     }
   }, [user]);
+
+  type SeedRutina = {
+    nombre: string;
+    descripcion: string;
+    orden: number;
+  };
+
+  type SeedEjercicio = {
+    rutina: string;
+    nombre: string;
+    imagen_url: string;
+    series: number;
+    reps: string;
+    orden: number;
+  };
+
+  const upsertRutinasAndEjercicios = async (
+    rutinasSeed: SeedRutina[],
+    ejerciciosSeed: SeedEjercicio[]
+  ): Promise<boolean> => {
+    if (!user) return false;
+
+    const { data: rutinasUpserted, error: rutinasError } = await supabase
+      .from('rutinas')
+      .upsert(
+        rutinasSeed.map((rutina) => ({
+          ...rutina,
+          user_id: user.id,
+        })),
+        { onConflict: 'user_id,nombre' }
+      )
+      .select('id, nombre');
+
+    if (rutinasError || !rutinasUpserted) {
+      return false;
+    }
+
+    const rutinaIdByNombre = new Map(
+      rutinasUpserted.map((rutina) => [rutina.nombre, rutina.id])
+    );
+
+    const rutinaIds = rutinasUpserted.map((rutina) => rutina.id);
+    if (rutinaIds.length > 0) {
+      await supabase.from('ejercicios').delete().in('rutina_id', rutinaIds);
+    }
+
+    const ejerciciosToInsert = ejerciciosSeed
+      .map((ejercicio) => ({
+        rutina_id: rutinaIdByNombre.get(ejercicio.rutina) ?? '',
+        nombre: ejercicio.nombre,
+        imagen_url: ejercicio.imagen_url,
+        series: ejercicio.series,
+        reps: ejercicio.reps,
+        orden: ejercicio.orden,
+      }))
+      .filter((ejercicio) => ejercicio.rutina_id);
+
+    if (ejerciciosToInsert.length > 0) {
+      await supabase.from('ejercicios').insert(ejerciciosToInsert);
+    }
+
+    return true;
+  };
 
   const seedRutinasIfNeeded = async (): Promise<boolean> => {
     if (!user) return false;
@@ -243,38 +509,14 @@ export default function HomeScreen() {
       return false;
     }
 
-    const { data: rutinasInserted, error: rutinasError } = await supabase
-      .from('rutinas')
-      .insert(
-        DEFAULT_RUTINAS.map((rutina) => ({
-          ...rutina,
-          user_id: user.id,
-        }))
-      )
-      .select('id, nombre');
+    const rutinasSeed = isCustomUserusuario2
+      ? CUSTOM_RUTINAS_usuario2
+      : DEFAULT_RUTINAS;
+    const ejerciciosSeed = isCustomUserusuario2
+      ? CUSTOM_EJERCICIOS_usuario2
+      : DEFAULT_EJERCICIOS;
 
-    if (rutinasError || !rutinasInserted) {
-      return false;
-    }
-
-    const rutinaIdByNombre = new Map(
-      rutinasInserted.map((rutina) => [rutina.nombre, rutina.id])
-    );
-
-    const ejerciciosToInsert = DEFAULT_EJERCICIOS.map((ejercicio) => ({
-      rutina_id: rutinaIdByNombre.get(ejercicio.rutina) ?? '',
-      nombre: ejercicio.nombre,
-      imagen_url: ejercicio.imagen_url,
-      series: ejercicio.series,
-      reps: ejercicio.reps,
-      orden: ejercicio.orden,
-    })).filter((ejercicio) => ejercicio.rutina_id);
-
-    if (ejerciciosToInsert.length > 0) {
-      await supabase.from('ejercicios').insert(ejerciciosToInsert);
-    }
-
-    return true;
+    return upsertRutinasAndEjercicios(rutinasSeed, ejerciciosSeed);
   };
 
   const loadRutinas = async () => {
@@ -288,6 +530,26 @@ export default function HomeScreen() {
       .order('orden', { ascending: true });
 
     if (data && data.length > 0) {
+      if (
+        isCustomUserusuario2 &&
+        !data.some((rutina) => rutina.nombre === 'D')
+      ) {
+        const updated = await upsertRutinasAndEjercicios(
+          CUSTOM_RUTINAS_usuario2,
+          CUSTOM_EJERCICIOS_usuario2
+        );
+        if (updated) {
+          const { data: refreshedRutinas } = await supabase
+            .from('rutinas')
+            .select('*')
+            .eq('user_id', user.id)
+            .order('orden', { ascending: true });
+          setRutinas(refreshedRutinas ?? []);
+          setLoading(false);
+          return;
+        }
+      }
+
       setRutinas(data);
       setLoading(false);
       return;
@@ -319,6 +581,8 @@ export default function HomeScreen() {
         return '#10b981';
       case 'C':
         return '#f59e0b';
+      case 'D':
+        return '#8b5cf6';
       default:
         return '#6b7280';
     }

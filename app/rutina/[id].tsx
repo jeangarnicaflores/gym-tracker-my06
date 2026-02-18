@@ -38,6 +38,27 @@ const LOCAL_EXERCISE_IMAGES: Record<string, ImageSourcePropType> = {
   'assets/images/Rutina C usuario1/Press de hombros en máquina.png': require('../../assets/images/Rutina C usuario1/Press de hombros en máquina.png'),
   'assets/images/Rutina C usuario1/Remo al menton en polea.png': require('../../assets/images/Rutina C usuario1/Remo al menton en polea.png'),
   'assets/images/Rutina C usuario1/Remo en máquina con palanca.png': require('../../assets/images/Rutina C usuario1/Remo al menton en polea.png'),
+  'assets/images/Rutina A usuario2/Press de Banca (Mancuerna o Barra).png': require('../../assets/images/Rutina A usuario2/Press de Banca (Mancuerna o Barra).png'),
+  'assets/images/Rutina A usuario2/Remo en Máquina o Polea Baja.png': require('../../assets/images/Rutina A usuario2/Remo en Máquina o Polea Baja.png'),
+  'assets/images/Rutina A usuario2/Press Militar (Mancuerna o Máquina).png': require('../../assets/images/Rutina A usuario2/Press Militar (Mancuerna o Máquina).png'),
+  'assets/images/Rutina A usuario2/Aperturas en Peck Deck (Máquina).png': require('../../assets/images/Rutina A usuario2/Aperturas en Peck Deck (Máquina).png'),
+  'assets/images/Rutina A usuario2/Tríceps en Polea Alta.png': require('../../assets/images/Rutina A usuario2/Tríceps en Polea Alta.png'),
+  'assets/images/Rutina B usuario2/Prensa de Piernas 45.png': require('../../assets/images/Rutina B usuario2/Prensa de Piernas 45.png'),
+  'assets/images/Rutina B usuario2/Extensión de cuádriceps.png': require('../../assets/images/Rutina B usuario2/Extensión de cuádriceps.png'),
+  'assets/images/Rutina B usuario2/Curl femoral sentado.webp': require('../../assets/images/Rutina B usuario2/Curl femoral sentado.webp'),
+  'assets/images/Rutina B usuario2/Puntillas en Máquina o Prensa.png': require('../../assets/images/Rutina B usuario2/Puntillas en Máquina o Prensa.png'),
+  'assets/images/Rutina B usuario2/Abdominales Crunch en polea.png': require('../../assets/images/Rutina B usuario2/Abdominales Crunch en polea.png'),
+  'assets/images/Rutina C usuario2/Jalón al pecho.png': require('../../assets/images/Rutina C usuario2/Jalón al pecho.png'),
+  'assets/images/Rutina C usuario2/Press de Banca (Mancuerna o Barra).png': require('../../assets/images/Rutina C usuario2/Press de Banca (Mancuerna o Barra).png'),
+  'assets/images/Rutina C usuario2/Press Superior (Mancuerna o Máquina).png': require('../../assets/images/Rutina C usuario2/Press Superior (Mancuerna o Máquina).png'),
+  'assets/images/Rutina C usuario2/Remo a una mano con mancuerna.png': require('../../assets/images/Rutina C usuario2/Remo a una mano con mancuerna.png'),
+  'assets/images/Rutina C usuario2/Elevaciones Laterales (Mancuernas).png': require('../../assets/images/Rutina C usuario2/Elevaciones Laterales (Mancuernas).png'),
+  'assets/images/Rutina C usuario2/Curl de Bíceps (Barra Z o Mancuerna).png': require('../../assets/images/Rutina C usuario2/Curl de Bíceps (Barra Z o Mancuerna).png'),
+  'assets/images/Rutina D usuario2/Peso Muerto Rumano (Mancuerna).png': require('../../assets/images/Rutina D usuario2/Peso Muerto Rumano (Mancuerna).png'),
+  'assets/images/Rutina D usuario2/Zancadas (Lunges).png': require('../../assets/images/Rutina D usuario2/Zancadas (Lunges).png'),
+  'assets/images/Rutina D usuario2/Abductores en máquina.png': require('../../assets/images/Rutina D usuario2/Abductores en máquina.png'),
+  'assets/images/Rutina D usuario2/Elevación de piernas colgado.png': require('../../assets/images/Rutina D usuario2/Elevación de piernas colgado.png'),
+  'assets/images/Rutina D usuario2/Plancha Abdominal (Plank).png': require('../../assets/images/Rutina D usuario2/Plancha Abdominal (Plank).png'),
 };
 
 const LOCAL_EXERCISE_IMAGES_BY_NAME: Record<string, ImageSourcePropType> = {
@@ -67,7 +88,42 @@ const LOCAL_EXERCISE_IMAGES_BY_NAME: Record<string, ImageSourcePropType> = {
   'Curl femoral sentado': LOCAL_EXERCISE_IMAGES['assets/images/Rutina C usuario1/Curl femoral sentado.webp'],
   'Remo al menton en polea': LOCAL_EXERCISE_IMAGES['assets/images/Rutina C usuario1/Remo al menton en polea.png'],
   'Remo al mentón en polea': LOCAL_EXERCISE_IMAGES['assets/images/Rutina C usuario1/Remo al menton en polea.png'],
+  'Press de Banca (Mancuerna o Barra)': LOCAL_EXERCISE_IMAGES['assets/images/Rutina A usuario2/Press de Banca (Mancuerna o Barra).png'],
+  'Remo en Máquina o Polea Baja': LOCAL_EXERCISE_IMAGES['assets/images/Rutina A usuario2/Remo en Máquina o Polea Baja.png'],
+  'Press Militar (Mancuerna o Máquina)': LOCAL_EXERCISE_IMAGES['assets/images/Rutina A usuario2/Press Militar (Mancuerna o Máquina).png'],
+  'Aperturas en Peck Deck': LOCAL_EXERCISE_IMAGES['assets/images/Rutina A usuario2/Aperturas en Peck Deck (Máquina).png'],
+  'Tríceps en Polea Alta': LOCAL_EXERCISE_IMAGES['assets/images/Rutina A usuario2/Tríceps en Polea Alta.png'],
+  'Prensa de Piernas 45': LOCAL_EXERCISE_IMAGES['assets/images/Rutina B usuario2/Prensa de Piernas 45.png'],
+  'Extensión de Cuádriceps': LOCAL_EXERCISE_IMAGES['assets/images/Rutina B usuario2/Extensión de cuádriceps.png'],
+  'Curl Femoral': LOCAL_EXERCISE_IMAGES['assets/images/Rutina B usuario2/Curl femoral sentado.webp'],
+  'Puntillas en Máquina': LOCAL_EXERCISE_IMAGES['assets/images/Rutina B usuario2/Puntillas en Máquina o Prensa.png'],
+  'Abdominales: Crunch en Polea': LOCAL_EXERCISE_IMAGES['assets/images/Rutina B usuario2/Abdominales Crunch en polea.png'],
+  'Jalón al Pecho': LOCAL_EXERCISE_IMAGES['assets/images/Rutina C usuario2/Jalón al pecho.png'],
+  'Press Superior (Mancuerna o Máquina)': LOCAL_EXERCISE_IMAGES['assets/images/Rutina C usuario2/Press Superior (Mancuerna o Máquina).png'],
+  'Remo a Una Mano con Mancuerna': LOCAL_EXERCISE_IMAGES['assets/images/Rutina C usuario2/Remo a una mano con mancuerna.png'],
+  'Elevaciones Laterales': LOCAL_EXERCISE_IMAGES['assets/images/Rutina C usuario2/Elevaciones Laterales (Mancuernas).png'],
+  'Curl de Bíceps (Barra Z o Mancuerna)': LOCAL_EXERCISE_IMAGES['assets/images/Rutina C usuario2/Curl de Bíceps (Barra Z o Mancuerna).png'],
+  'Peso Muerto Rumano': LOCAL_EXERCISE_IMAGES['assets/images/Rutina D usuario2/Peso Muerto Rumano (Mancuerna).png'],
+  'Zancadas (Lunges)': LOCAL_EXERCISE_IMAGES['assets/images/Rutina D usuario2/Zancadas (Lunges).png'],
+  'Abductores en Máquina': LOCAL_EXERCISE_IMAGES['assets/images/Rutina D usuario2/Abductores en máquina.png'],
+  'Elevación de Piernas Colgado': LOCAL_EXERCISE_IMAGES['assets/images/Rutina D usuario2/Elevación de piernas colgado.png'],
+  'Plancha Abdominal': LOCAL_EXERCISE_IMAGES['assets/images/Rutina D usuario2/Plancha Abdominal (Plank).png'],
 };
+
+const normalizeImageKey = (value: string) =>
+  value
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '');
+
+const LOCAL_EXERCISE_IMAGES_NORMALIZED: Record<string, ImageSourcePropType> =
+  Object.fromEntries(
+    Object.entries({
+      ...LOCAL_EXERCISE_IMAGES,
+      ...LOCAL_EXERCISE_IMAGES_BY_NAME,
+    }).map(([key, value]) => [normalizeImageKey(key), value])
+  );
 
 const resolveExerciseImage = (
   imagenUrl?: string | null,
@@ -79,11 +135,17 @@ const resolveExerciseImage = (
     }
     const localFromUrl = LOCAL_EXERCISE_IMAGES[imagenUrl];
     if (localFromUrl) return localFromUrl;
+    const normalizedFromUrl =
+      LOCAL_EXERCISE_IMAGES_NORMALIZED[normalizeImageKey(imagenUrl)];
+    if (normalizedFromUrl) return normalizedFromUrl;
   }
 
   if (nombre) {
     const localFromName = LOCAL_EXERCISE_IMAGES_BY_NAME[nombre];
     if (localFromName) return localFromName;
+    const normalizedFromName =
+      LOCAL_EXERCISE_IMAGES_NORMALIZED[normalizeImageKey(nombre)];
+    if (normalizedFromName) return normalizedFromName;
   }
 
   return null;
@@ -203,6 +265,8 @@ export default function RutinaDetailScreen() {
         return '#10b981';
       case 'C':
         return '#f59e0b';
+      case 'D':
+        return '#8b5cf6';
       default:
         return '#6b7280';
     }
