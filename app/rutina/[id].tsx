@@ -12,6 +12,7 @@ import {
   Alert,
   Platform,
   StatusBar,
+  TextInput,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { supabase } from '@/lib/supabase';
@@ -160,6 +161,9 @@ export default function RutinaDetailScreen() {
   const [completedExercises, setCompletedExercises] = useState<Set<string>>(
     new Set()
   );
+  const [exerciseWeights, setExerciseWeights] = useState<Record<string, string>>(
+    {}
+  );
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
@@ -198,6 +202,29 @@ export default function RutinaDetailScreen() {
     setCompletedExercises(newCompleted);
   };
 
+  const handleWeightChange = (ejercicioId: string, value: string) => {
+    const sanitizedValue = value.replace(',', '.').replace(/[^0-9.]/g, '');
+    const parts = sanitizedValue.split('.');
+    const normalizedValue =
+      parts.length <= 2
+        ? parts[0] + (parts[1] !== undefined ? `.${parts[1].slice(0, 2)}` : '')
+        : `${parts[0]}.${parts.slice(1).join('').slice(0, 2)}`;
+
+    setExerciseWeights((current) => ({
+      ...current,
+      [ejercicioId]: normalizedValue,
+    }));
+  };
+
+  const parseWeight = (value?: string) => {
+    if (!value?.trim()) {
+      return null;
+    }
+
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : null;
+  };
+
   const handleFinishWorkout = async () => {
     if (completedExercises.size === 0) {
       Alert.alert(
@@ -230,31 +257,57 @@ export default function RutinaDetailScreen() {
       return;
     }
 
-    const { error } = await supabase.from('entrenamientos_realizados').insert({
-      user_id: user!.id,
-      rutina_id: id as string,
-      fecha: today,
-      completado: true,
-    });
+    const { data: workout, error: workoutError } = await supabase
+      .from('entrenamientos_realizados')
+      .insert({
+        user_id: user!.id,
+        rutina_id: id as string,
+        fecha: today,
+        completado: true,
+      })
+      .select()
+      .single();
 
-    setSaving(false);
-
-    if (error) {
+    if (workoutError || !workout) {
+      setSaving(false);
       Alert.alert('Error', 'No se pudo guardar el entrenamiento.', [
         { text: 'OK' },
       ]);
-    } else {
-      Alert.alert(
-        'Entrenamiento registrado',
-        'Tu entrenamiento ha sido guardado exitosamente.',
-        [
-          {
-            text: 'OK',
-            onPress: () => router.back(),
-          },
-        ]
-      );
+      return;
     }
+
+    const completedExerciseEntries = ejercicios
+      .filter((ejercicio) => completedExercises.has(ejercicio.id))
+      .map((ejercicio) => ({
+        entrenamiento_id: workout.id,
+        ejercicio_id: ejercicio.id,
+        peso_kg: parseWeight(exerciseWeights[ejercicio.id]),
+      }));
+
+    const { error: detailError } = await supabase
+      .from('ejercicios_realizados')
+      .insert(completedExerciseEntries);
+
+    setSaving(false);
+
+    if (detailError) {
+      await supabase.from('entrenamientos_realizados').delete().eq('id', workout.id);
+      Alert.alert('Error', 'No se pudieron guardar los pesos del entrenamiento.', [
+        { text: 'OK' },
+      ]);
+      return;
+    }
+
+    Alert.alert(
+      'Entrenamiento registrado',
+      'Tu entrenamiento y los pesos usados fueron guardados exitosamente.',
+      [
+        {
+          text: 'OK',
+          onPress: () => router.back(),
+        },
+      ]
+    );
   };
 
   const getRutinaColor = (nombre: string) => {
@@ -321,13 +374,12 @@ export default function RutinaDetailScreen() {
             ejercicio.nombre
           );
           return (
-            <TouchableOpacity
+            <View
               key={ejercicio.id}
               style={[
                 styles.ejercicioCard,
                 isCompleted && styles.ejercicioCardCompleted,
               ]}
-              onPress={() => toggleExercise(ejercicio.id)}
             >
               {imageSource ? (
                 <Image source={imageSource} style={styles.ejercicioImage} />
@@ -349,15 +401,31 @@ export default function RutinaDetailScreen() {
                 </Text>
               </View>
 
-              <View
+              <View style={styles.weightRow}>
+                <Text style={styles.weightLabel}>Peso usado (kg)</Text>
+                <TextInput
+                  value={exerciseWeights[ejercicio.id] ?? ''}
+                  onChangeText={(value) =>
+                    handleWeightChange(ejercicio.id, value)
+                  }
+                  placeholder="Ej: 23 o 30"
+                  keyboardType="decimal-pad"
+                  style={styles.weightInput}
+                  placeholderTextColor="#9ca3af"
+                />
+              </View>
+
+              <TouchableOpacity
                 style={[
                   styles.checkbox,
                   isCompleted && styles.checkboxCompleted,
                 ]}
+                onPress={() => toggleExercise(ejercicio.id)}
+                activeOpacity={0.8}
               >
                 {isCompleted && <Check size={20} color="#fff" strokeWidth={3} />}
-              </View>
-            </TouchableOpacity>
+              </TouchableOpacity>
+            </View>
           );
         })}
       </ScrollView>
@@ -469,6 +537,26 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#6b7280',
     marginTop: 4,
+  },
+  weightRow: {
+    gap: 6,
+    width: 110,
+  },
+  weightLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#4b5563',
+  },
+  weightInput: {
+    borderWidth: 1,
+    borderColor: '#d1d5db',
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 14,
+    color: '#111827',
+    backgroundColor: '#fff',
+    minWidth: 110,
   },
   checkbox: {
     width: 28,

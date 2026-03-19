@@ -52,3 +52,11 @@ export interface EntrenamientoRealizado {
   completado: boolean;
   created_at: string;
 }
+
+export interface EjercicioRealizado {
+  id: string;
+  entrenamiento_id: string;
+  ejercicio_id: string;
+  peso_kg: number | null;
+  created_at: string;
+}

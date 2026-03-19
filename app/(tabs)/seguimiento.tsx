@@ -8,20 +8,32 @@ import {
   SafeAreaView,
   Platform,
   StatusBar,
+  TouchableOpacity,
 } from 'react-native';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
-import { EntrenamientoRealizado, Rutina } from '@/types/database.types';
-import { Check } from 'lucide-react-native';
+import {
+  Ejercicio,
+  EjercicioRealizado,
+  EntrenamientoRealizado,
+  Rutina,
+} from '@/types/database.types';
+import { Check, ChevronDown, ChevronUp, Dumbbell } from 'lucide-react-native';
+
+interface EjercicioRealizadoConEjercicio extends EjercicioRealizado {
+  ejercicios: Ejercicio;
+}
 
 interface EntrenamientoConRutina extends EntrenamientoRealizado {
   rutinas: Rutina;
+  ejercicios_realizados: EjercicioRealizadoConEjercicio[];
 }
 
 export default function SeguimientoScreen() {
   const [entrenamientos, setEntrenamientos] = useState<
     EntrenamientoConRutina[]
   >([]);
+  const [expandedWorkoutId, setExpandedWorkoutId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const { user } = useAuth();
 
@@ -43,17 +55,20 @@ export default function SeguimientoScreen() {
     endOfWeek.setDate(startOfWeek.getDate() + 6);
     endOfWeek.setHours(23, 59, 59, 999);
 
-    const { data, error } = await supabase
+    const { data } = await supabase
       .from('entrenamientos_realizados')
-      .select('*, rutinas(*)')
+      .select('*, rutinas(*), ejercicios_realizados(*, ejercicios(*))')
       .eq('user_id', user!.id)
       .gte('fecha', startOfWeek.toISOString().split('T')[0])
       .lte('fecha', endOfWeek.toISOString().split('T')[0])
       .order('fecha', { ascending: true });
 
     if (data) {
-      setEntrenamientos(data as EntrenamientoConRutina[]);
+      const workouts = data as EntrenamientoConRutina[];
+      setEntrenamientos(workouts);
+      setExpandedWorkoutId(workouts[workouts.length - 1]?.id ?? null);
     }
+
     setLoading(false);
   };
 
@@ -78,6 +93,40 @@ export default function SeguimientoScreen() {
     return entrenamientos.find((e) => e.fecha === dateStr);
   };
 
+  const toggleExpandedWorkout = (workoutId: string) => {
+    setExpandedWorkoutId((current) => (current === workoutId ? null : workoutId));
+  };
+
+  const getWorkoutColor = (nombre: string) => {
+    switch (nombre) {
+      case 'A':
+        return '#3b82f6';
+      case 'B':
+        return '#10b981';
+      case 'C':
+        return '#f59e0b';
+      case 'D':
+        return '#8b5cf6';
+      default:
+        return '#6b7280';
+    }
+  };
+
+  const getSortedExercises = (entrenamiento: EntrenamientoConRutina) =>
+    [...(entrenamiento.ejercicios_realizados ?? [])].sort(
+      (a, b) => (a.ejercicios?.orden ?? 0) - (b.ejercicios?.orden ?? 0)
+    );
+
+  const heaviestWeight = (() => {
+    const weights = entrenamientos.flatMap((entrenamiento) =>
+      (entrenamiento.ejercicios_realizados ?? [])
+        .map((detalle) => detalle.peso_kg)
+        .filter((peso): peso is number => peso !== null)
+    );
+
+    return weights.length > 0 ? Math.max(...weights) : 0;
+  })();
+
   const dayNames = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
   const weekDays = getWeekDays();
 
@@ -93,24 +142,29 @@ export default function SeguimientoScreen() {
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
         <Text style={styles.headerTitle}>Seguimiento</Text>
-        <Text style={styles.headerSubtitle}>Semana actual</Text>
+        <Text style={styles.headerSubtitle}>Toca un día para ver ejercicios y pesos</Text>
       </View>
 
       <ScrollView style={styles.content}>
         <View style={styles.calendarContainer}>
           {weekDays.map((date, index) => {
             const entrenamiento = getEntrenamientoForDate(date);
-            const isToday =
-              date.toDateString() === new Date().toDateString();
+            const isToday = date.toDateString() === new Date().toDateString();
+            const isExpanded = expandedWorkoutId === entrenamiento?.id;
 
             return (
-              <View
+              <TouchableOpacity
                 key={index}
                 style={[
                   styles.dayCard,
                   isToday && styles.todayCard,
                   entrenamiento && styles.completedCard,
+                  isExpanded && styles.expandedDayCard,
                 ]}
+                activeOpacity={entrenamiento ? 0.85 : 1}
+                onPress={() =>
+                  entrenamiento ? toggleExpandedWorkout(entrenamiento.id) : undefined
+                }
               >
                 <Text
                   style={[
@@ -132,19 +186,18 @@ export default function SeguimientoScreen() {
                 </Text>
 
                 {entrenamiento ? (
-                  <View style={styles.completedBadge}>
-                    <Check size={16} color="#fff" strokeWidth={3} />
-                  </View>
+                  <>
+                    <View style={styles.completedBadge}>
+                      <Check size={16} color="#fff" strokeWidth={3} />
+                    </View>
+                    <View style={styles.rutinaBadge}>
+                      <Text style={styles.rutinaBadgeText}>
+                        {entrenamiento.rutinas.nombre}
+                      </Text>
+                    </View>
+                  </>
                 ) : null}
-
-                {entrenamiento && (
-                  <View style={styles.rutinaBadge}>
-                    <Text style={styles.rutinaBadgeText}>
-                      {entrenamiento.rutinas.nombre}
-                    </Text>
-                  </View>
-                )}
-              </View>
+              </TouchableOpacity>
             );
           })}
         </View>
@@ -165,49 +218,88 @@ export default function SeguimientoScreen() {
               </Text>
               <Text style={styles.statLabel}>Adherencia</Text>
             </View>
+            <View style={styles.statCard}>
+              <Text style={styles.statValue}>{heaviestWeight || 0}</Text>
+              <Text style={styles.statLabel}>Peso máximo kg</Text>
+            </View>
           </View>
         </View>
 
         {entrenamientos.length > 0 && (
           <View style={styles.historyContainer}>
             <Text style={styles.historyTitle}>Historial</Text>
-            {entrenamientos.map((entrenamiento) => (
-              <View key={entrenamiento.id} style={styles.historyItem}>
-                <View
-                  style={[
-                    styles.historyIcon,
-                    {
-                      backgroundColor:
-                        entrenamiento.rutinas.nombre === 'A'
-                          ? '#3b82f6'
-                          : entrenamiento.rutinas.nombre === 'B'
-                            ? '#10b981'
-                            : '#f59e0b',
-                    },
-                  ]}
-                >
-                  <Text style={styles.historyIconText}>
-                    {entrenamiento.rutinas.nombre}
-                  </Text>
-                </View>
-                <View style={styles.historyInfo}>
-                  <Text style={styles.historyName}>
-                    Rutina {entrenamiento.rutinas.nombre}
-                  </Text>
-                  <Text style={styles.historyDate}>
-                    {new Date(entrenamiento.fecha).toLocaleDateString(
-                      'es-ES',
-                      {
-                        weekday: 'long',
-                        day: 'numeric',
-                        month: 'long',
-                      }
+            {entrenamientos.map((entrenamiento) => {
+              const isExpanded = expandedWorkoutId === entrenamiento.id;
+              const workoutColor = getWorkoutColor(entrenamiento.rutinas.nombre);
+              const sortedExercises = getSortedExercises(entrenamiento);
+
+              return (
+                <View key={entrenamiento.id} style={styles.historyCard}>
+                  <TouchableOpacity
+                    style={styles.historyItem}
+                    activeOpacity={0.85}
+                    onPress={() => toggleExpandedWorkout(entrenamiento.id)}
+                  >
+                    <View
+                      style={[
+                        styles.historyIcon,
+                        { backgroundColor: workoutColor },
+                      ]}
+                    >
+                      <Text style={styles.historyIconText}>
+                        {entrenamiento.rutinas.nombre}
+                      </Text>
+                    </View>
+                    <View style={styles.historyInfo}>
+                      <Text style={styles.historyName}>
+                        Rutina {entrenamiento.rutinas.nombre}
+                      </Text>
+                      <Text style={styles.historyDate}>
+                        {new Date(entrenamiento.fecha).toLocaleDateString(
+                          'es-ES',
+                          {
+                            weekday: 'long',
+                            day: 'numeric',
+                            month: 'long',
+                          }
+                        )}
+                      </Text>
+                    </View>
+                    {isExpanded ? (
+                      <ChevronUp size={20} color="#6b7280" strokeWidth={2} />
+                    ) : (
+                      <ChevronDown size={20} color="#6b7280" strokeWidth={2} />
                     )}
-                  </Text>
+                  </TouchableOpacity>
+
+                  {isExpanded && (
+                    <View style={styles.exerciseDetails}>
+                      {sortedExercises.length > 0 ? (
+                        sortedExercises.map((detalle) => (
+                          <View key={detalle.id} style={styles.exerciseRow}>
+                            <View style={styles.exerciseNameGroup}>
+                              <Dumbbell size={16} color="#6b7280" strokeWidth={2} />
+                              <Text style={styles.exerciseName}>
+                                {detalle.ejercicios?.nombre ?? 'Ejercicio'}
+                              </Text>
+                            </View>
+                            <Text style={styles.exerciseWeight}>
+                              {detalle.peso_kg !== null
+                                ? `${Number(detalle.peso_kg)} kg`
+                                : 'Sin peso'}
+                            </Text>
+                          </View>
+                        ))
+                      ) : (
+                        <Text style={styles.emptyExerciseText}>
+                          No hay ejercicios guardados para este día.
+                        </Text>
+                      )}
+                    </View>
+                  )}
                 </View>
-                <Check size={20} color="#10b981" strokeWidth={2} />
-              </View>
-            ))}
+              );
+            })}
           </View>
         )}
       </ScrollView>
@@ -270,6 +362,9 @@ const styles = StyleSheet.create({
     backgroundColor: '#10b981',
     borderColor: '#10b981',
   },
+  expandedDayCard: {
+    transform: [{ scale: 1.02 }],
+  },
   dayName: {
     fontSize: 12,
     fontWeight: '600',
@@ -319,26 +414,27 @@ const styles = StyleSheet.create({
   },
   statsGrid: {
     flexDirection: 'row',
-    gap: 16,
+    gap: 12,
   },
   statCard: {
     flex: 1,
     backgroundColor: '#fff',
     borderRadius: 12,
-    padding: 20,
+    padding: 16,
     alignItems: 'center',
     borderWidth: 1,
     borderColor: '#e5e7eb',
   },
   statValue: {
-    fontSize: 32,
+    fontSize: 28,
     fontWeight: '700',
     color: '#3b82f6',
   },
   statLabel: {
-    fontSize: 14,
+    fontSize: 13,
     color: '#6b7280',
     marginTop: 4,
+    textAlign: 'center',
   },
   historyContainer: {
     marginTop: 32,
@@ -350,16 +446,19 @@ const styles = StyleSheet.create({
     color: '#111827',
     marginBottom: 16,
   },
-  historyItem: {
+  historyCard: {
     backgroundColor: '#fff',
     borderRadius: 12,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: '#e5e7eb',
+    overflow: 'hidden',
+  },
+  historyItem: {
     padding: 16,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    marginBottom: 12,
-    borderWidth: 1,
-    borderColor: '#e5e7eb',
   },
   historyIcon: {
     width: 40,
@@ -386,5 +485,40 @@ const styles = StyleSheet.create({
     color: '#6b7280',
     marginTop: 2,
     textTransform: 'capitalize',
+  },
+  exerciseDetails: {
+    borderTopWidth: 1,
+    borderTopColor: '#e5e7eb',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    gap: 10,
+    backgroundColor: '#f8fafc',
+  },
+  exerciseRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  exerciseNameGroup: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  exerciseName: {
+    fontSize: 14,
+    color: '#111827',
+    fontWeight: '500',
+    flex: 1,
+  },
+  exerciseWeight: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#0f766e',
+  },
+  emptyExerciseText: {
+    fontSize: 14,
+    color: '#6b7280',
   },
 });
