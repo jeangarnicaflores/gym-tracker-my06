@@ -1,0 +1,2 @@
+-- Local seed file for Supabase CLI.
+-- Keep this file even if it's empty so `supabase db reset` can run cleanly.

@@ -13,11 +13,14 @@ function RootLayoutNav() {
   useEffect(() => {
     if (loading) return;
 
-    const inAuthGroup = segments[0] === '(tabs)' || segments[0] === 'rutina';
+    const currentSegment = String(segments[0] ?? '');
+    const inProtectedArea =
+      currentSegment === '(tabs)' || currentSegment === 'rutina';
+    const inRecoveryFlow = currentSegment === 'update-password';
 
-    if (!user && inAuthGroup) {
+    if (!user && inProtectedArea) {
       router.replace('/login');
-    } else if (user && !inAuthGroup && segments[0] !== 'rutina') {
+    } else if (user && !inProtectedArea && !inRecoveryFlow) {
       router.replace('/(tabs)');
     }
   }, [user, loading, segments]);
@@ -35,6 +38,7 @@ function RootLayoutNav() {
       <Stack.Screen name="login" />
       <Stack.Screen name="(tabs)" />
       <Stack.Screen name="rutina/[id]" />
+      <Stack.Screen name="update-password" />
       <Stack.Screen name="+not-found" />
     </Stack>
   );

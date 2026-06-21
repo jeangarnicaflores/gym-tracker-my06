@@ -16,7 +16,8 @@ BEGIN
   LIMIT 1;
 
   IF v_user IS NULL THEN
-    RAISE EXCEPTION 'No existe usuario con email %', 'usuario2@gym.local';
+    RAISE NOTICE 'No existe usuario con email %, se omite el seed por ahora.', 'usuario2@gym.local';
+    RETURN;
   END IF;
 
   WITH upsert_rutinas AS (

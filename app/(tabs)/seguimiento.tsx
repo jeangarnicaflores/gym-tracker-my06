@@ -18,6 +18,17 @@ import {
   EntrenamientoRealizado,
   Rutina,
 } from '@/types/database.types';
+import {
+  formatWeight,
+  getHeaviestWeight,
+  getSeriesFromRecord,
+} from '@/lib/workoutTracking';
+import {
+  ChileWeekDay,
+  formatChileDate,
+  getChileWeekDays,
+  getChileWeekRange,
+} from '@/lib/chileDate';
 import { Check, ChevronDown, ChevronUp, Dumbbell } from 'lucide-react-native';
 
 interface EjercicioRealizadoConEjercicio extends EjercicioRealizado {
@@ -34,6 +45,9 @@ export default function SeguimientoScreen() {
     EntrenamientoConRutina[]
   >([]);
   const [expandedWorkoutId, setExpandedWorkoutId] = useState<string | null>(null);
+  const [expandedExerciseKeys, setExpandedExerciseKeys] = useState<
+    Record<string, boolean>
+  >({});
   const [loading, setLoading] = useState(true);
   const { user } = useAuth();
 
@@ -44,23 +58,14 @@ export default function SeguimientoScreen() {
   }, [user]);
 
   const loadEntrenamientos = async () => {
-    const today = new Date();
-    const startOfWeek = new Date(today);
-    const dayOfWeek = today.getDay();
-    const diff = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
-    startOfWeek.setDate(today.getDate() + diff);
-    startOfWeek.setHours(0, 0, 0, 0);
-
-    const endOfWeek = new Date(startOfWeek);
-    endOfWeek.setDate(startOfWeek.getDate() + 6);
-    endOfWeek.setHours(23, 59, 59, 999);
+    const { startDateString, endDateString } = getChileWeekRange();
 
     const { data } = await supabase
       .from('entrenamientos_realizados')
       .select('*, rutinas(*), ejercicios_realizados(*, ejercicios(*))')
       .eq('user_id', user!.id)
-      .gte('fecha', startOfWeek.toISOString().split('T')[0])
-      .lte('fecha', endOfWeek.toISOString().split('T')[0])
+      .gte('fecha', startDateString)
+      .lte('fecha', endDateString)
       .order('fecha', { ascending: true });
 
     if (data) {
@@ -72,29 +77,21 @@ export default function SeguimientoScreen() {
     setLoading(false);
   };
 
-  const getWeekDays = () => {
-    const today = new Date();
-    const startOfWeek = new Date(today);
-    const dayOfWeek = today.getDay();
-    const diff = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
-    startOfWeek.setDate(today.getDate() + diff);
-
-    const days = [];
-    for (let i = 0; i < 7; i++) {
-      const date = new Date(startOfWeek);
-      date.setDate(startOfWeek.getDate() + i);
-      days.push(date);
-    }
-    return days;
-  };
-
-  const getEntrenamientoForDate = (date: Date) => {
-    const dateStr = date.toISOString().split('T')[0];
-    return entrenamientos.find((e) => e.fecha === dateStr);
+  const getEntrenamientoForDate = (date: ChileWeekDay) => {
+    return entrenamientos.find((e) => e.fecha === date.dateString);
   };
 
   const toggleExpandedWorkout = (workoutId: string) => {
     setExpandedWorkoutId((current) => (current === workoutId ? null : workoutId));
+  };
+
+  const toggleExpandedExercise = (workoutId: string, exerciseLogId: string) => {
+    const exerciseKey = `${workoutId}:${exerciseLogId}`;
+
+    setExpandedExerciseKeys((current) => ({
+      ...current,
+      [exerciseKey]: !current[exerciseKey],
+    }));
   };
 
   const getWorkoutColor = (nombre: string) => {
@@ -120,7 +117,9 @@ export default function SeguimientoScreen() {
   const heaviestWeight = (() => {
     const weights = entrenamientos.flatMap((entrenamiento) =>
       (entrenamiento.ejercicios_realizados ?? [])
-        .map((detalle) => detalle.peso_kg)
+        .map((detalle) =>
+          getHeaviestWeight(detalle.peso_kg, detalle.series_realizadas)
+        )
         .filter((peso): peso is number => peso !== null)
     );
 
@@ -128,7 +127,7 @@ export default function SeguimientoScreen() {
   })();
 
   const dayNames = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
-  const weekDays = getWeekDays();
+  const weekDays = getChileWeekDays();
 
   if (loading) {
     return (
@@ -149,7 +148,7 @@ export default function SeguimientoScreen() {
         <View style={styles.calendarContainer}>
           {weekDays.map((date, index) => {
             const entrenamiento = getEntrenamientoForDate(date);
-            const isToday = date.toDateString() === new Date().toDateString();
+            const isToday = date.isToday;
             const isExpanded = expandedWorkoutId === entrenamiento?.id;
 
             return (
@@ -182,7 +181,7 @@ export default function SeguimientoScreen() {
                     entrenamiento && styles.completedText,
                   ]}
                 >
-                  {date.getDate()}
+                  {date.day}
                 </Text>
 
                 {entrenamiento ? (
@@ -255,14 +254,7 @@ export default function SeguimientoScreen() {
                         Rutina {entrenamiento.rutinas.nombre}
                       </Text>
                       <Text style={styles.historyDate}>
-                        {new Date(entrenamiento.fecha).toLocaleDateString(
-                          'es-ES',
-                          {
-                            weekday: 'long',
-                            day: 'numeric',
-                            month: 'long',
-                          }
-                        )}
+                        {formatChileDate(entrenamiento.fecha)}
                       </Text>
                     </View>
                     {isExpanded ? (
@@ -275,21 +267,99 @@ export default function SeguimientoScreen() {
                   {isExpanded && (
                     <View style={styles.exerciseDetails}>
                       {sortedExercises.length > 0 ? (
-                        sortedExercises.map((detalle) => (
-                          <View key={detalle.id} style={styles.exerciseRow}>
-                            <View style={styles.exerciseNameGroup}>
-                              <Dumbbell size={16} color="#6b7280" strokeWidth={2} />
-                              <Text style={styles.exerciseName}>
-                                {detalle.ejercicios?.nombre ?? 'Ejercicio'}
-                              </Text>
+                        sortedExercises.map((detalle) => {
+                          const exerciseKey = `${entrenamiento.id}:${detalle.id}`;
+                          const isExerciseExpanded =
+                            expandedExerciseKeys[exerciseKey] ?? false;
+                          const series = getSeriesFromRecord(
+                            detalle.series_realizadas
+                          );
+                          const bestWeight = getHeaviestWeight(
+                            detalle.peso_kg,
+                            detalle.series_realizadas
+                          );
+
+                          return (
+                            <View key={detalle.id} style={styles.exerciseGroup}>
+                              <TouchableOpacity
+                                style={styles.exerciseRow}
+                                activeOpacity={0.85}
+                                onPress={() =>
+                                  toggleExpandedExercise(
+                                    entrenamiento.id,
+                                    detalle.id
+                                  )
+                                }
+                              >
+                                <View style={styles.exerciseNameGroup}>
+                                  <Dumbbell
+                                    size={16}
+                                    color="#6b7280"
+                                    strokeWidth={2}
+                                  />
+                                  <View style={styles.exerciseTextGroup}>
+                                    <Text style={styles.exerciseName}>
+                                      {detalle.ejercicios?.nombre ?? 'Ejercicio'}
+                                    </Text>
+                                    <Text style={styles.exerciseMeta}>
+                                      {series.length > 0
+                                        ? `${series.length} series registradas`
+                                        : 'Sin detalle de series'}
+                                    </Text>
+                                  </View>
+                                </View>
+
+                                <View style={styles.exerciseRightGroup}>
+                                  <Text style={styles.exerciseWeight}>
+                                    {formatWeight(bestWeight)}
+                                  </Text>
+                                  {isExerciseExpanded ? (
+                                    <ChevronUp
+                                      size={18}
+                                      color="#6b7280"
+                                      strokeWidth={2}
+                                    />
+                                  ) : (
+                                    <ChevronDown
+                                      size={18}
+                                      color="#6b7280"
+                                      strokeWidth={2}
+                                    />
+                                  )}
+                                </View>
+                              </TouchableOpacity>
+
+                              {isExerciseExpanded ? (
+                                <View style={styles.setsContainer}>
+                                  {series.length > 0 ? (
+                                    series.map((serie) => (
+                                      <View
+                                        key={`${detalle.id}-serie-${serie.serie}`}
+                                        style={styles.setRow}
+                                      >
+                                        <Text style={styles.setBadge}>
+                                          Serie {serie.serie}
+                                        </Text>
+                                        <Text style={styles.setValue}>
+                                          Reps: {serie.reps ?? '-'}
+                                        </Text>
+                                        <Text style={styles.setValue}>
+                                          Peso: {formatWeight(serie.peso_kg)}
+                                        </Text>
+                                      </View>
+                                    ))
+                                  ) : (
+                                    <Text style={styles.emptySetText}>
+                                      {detalle.peso_kg !== null
+                                        ? `Peso registrado: ${formatWeight(detalle.peso_kg)}`
+                                        : 'No hay detalle guardado para este ejercicio.'}
+                                    </Text>
+                                  )}
+                                </View>
+                              ) : null}
                             </View>
-                            <Text style={styles.exerciseWeight}>
-                              {detalle.peso_kg !== null
-                                ? `${Number(detalle.peso_kg)} kg`
-                                : 'Sin peso'}
-                            </Text>
-                          </View>
-                        ))
+                          );
+                        })
                       ) : (
                         <Text style={styles.emptyExerciseText}>
                           No hay ejercicios guardados para este día.
@@ -494,6 +564,9 @@ const styles = StyleSheet.create({
     gap: 10,
     backgroundColor: '#f8fafc',
   },
+  exerciseGroup: {
+    gap: 8,
+  },
   exerciseRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -503,8 +576,12 @@ const styles = StyleSheet.create({
   exerciseNameGroup: {
     flex: 1,
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     gap: 8,
+  },
+  exerciseTextGroup: {
+    flex: 1,
+    gap: 4,
   },
   exerciseName: {
     fontSize: 14,
@@ -512,10 +589,53 @@ const styles = StyleSheet.create({
     fontWeight: '500',
     flex: 1,
   },
+  exerciseMeta: {
+    fontSize: 12,
+    color: '#6b7280',
+  },
+  exerciseRightGroup: {
+    alignItems: 'flex-end',
+    gap: 6,
+  },
   exerciseWeight: {
     fontSize: 14,
     fontWeight: '700',
     color: '#0f766e',
+  },
+  setsContainer: {
+    gap: 8,
+    paddingLeft: 24,
+  },
+  setRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  setBadge: {
+    backgroundColor: '#dbeafe',
+    color: '#1d4ed8',
+    fontSize: 12,
+    fontWeight: '700',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 999,
+    overflow: 'hidden',
+  },
+  setValue: {
+    backgroundColor: '#fff',
+    color: '#374151',
+    fontSize: 12,
+    fontWeight: '600',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 999,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: '#e5e7eb',
+  },
+  emptySetText: {
+    fontSize: 13,
+    color: '#6b7280',
   },
   emptyExerciseText: {
     fontSize: 14,

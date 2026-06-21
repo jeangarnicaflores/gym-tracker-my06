@@ -1,48 +1,54 @@
 # GYM-Tracker-my06
 
-## Link de descarga
+Aplicacion movil de seguimiento de rutinas de gimnasio con Expo y Supabase.
+
+## Descarga
 https://expo.dev/accounts/mayisus6/projects/bolt-expo-nativewind/builds/3f1ecb4b-d823-4cd7-8420-67f1aaae298a
 
-Aplicación móvil de seguimiento de rutinas de gimnasio con Expo y Supabase.
+## Stack
+- Frontend: Expo + React Native
+- Backend: Supabase
+- Base de datos: PostgreSQL
+- Auth: Supabase Auth
 
-## 🎯 Objetivo
-App personal para gestionar y hacer seguimiento de 3 rutinas de gimnasio rotativas.
+## Caracteristicas
+- Rutinas por usuario
+- Ejercicios con imagenes
+- Registro de entrenamientos
+- Seguimiento semanal
+- Historial por ejercicio
+- Registro de series, reps y peso
 
-## 🛠️ Tecnologías
-- **Frontend:** Expo (React Native)
-- **Backend:** Supabase (PostgreSQL + Auth + Storage)
-- **Navegación:** React Navigation
-- **Estado:** React Hooks
-
-## 📱 Características principales
-- Sistema de 3 rutinas predefinidas
-- Ejercicios con imágenes de referencia
-- Tracking de series y repeticiones
-- Calendario semanal visual
-- Historial completo de entrenamientos
-- Sistema de autenticación
-
-## 🚀 Instalación
+## Instalacion
 ```bash
-# Instalar dependencias
 npm install
-
-# Iniciar en desarrollo
-npx expo start
-
-# Compilar APK
-eas build --platform android
+npm run dev
 ```
 
-## 📊 Estructura de datos
-- Perfiles de usuario
-- 3 Rutinas (A, B, C)
-- Ejercicios (6-7 por rutina)
-- Historial de entrenamientos
+## Desarrollo local con Supabase
+1. Instala y abre Docker Desktop.
+2. Levanta Supabase local con `npm run supabase:start`.
+3. Copia `.env.local.example` a `.env.local`.
+4. Ejecuta `npm run supabase:status`.
+5. Copia la `anon key` que entregue ese comando dentro de `.env.local`.
+6. Inicia la app con `npm run dev`.
+
+Variables locales esperadas:
+```env
+EXPO_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321
+EXPO_PUBLIC_SUPABASE_ANON_KEY=pegar_anon_key_aqui
+EXPO_PUBLIC_ENABLE_DEV_SIGNUP=true
 ```
 
----
+Notas:
+- La CLI de Supabase usa la carpeta `supabase/` del repo.
+- `EXPO_PUBLIC_ENABLE_DEV_SIGNUP=true` permite crear usuarios automaticamente en local desde la pantalla de login.
+- Si `npm run supabase:start` falla, revisa que Docker Desktop este instalado y abierto.
 
-### Opción 4 (Corto y moderno):
+## Scripts utiles
+```bash
+npm run dev
+npm run supabase:start
+npm run supabase:status
+npm run supabase:stop
 ```
-gymtrack

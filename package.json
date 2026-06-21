@@ -7,7 +7,10 @@
     "dev": "cross-env EXPO_NO_TELEMETRY=1 expo start",
     "build:web": "expo export --platform web",
     "lint": "expo lint",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "supabase:start": "npx supabase start",
+    "supabase:status": "npx supabase status -o env",
+    "supabase:stop": "npx supabase stop"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.0.2",

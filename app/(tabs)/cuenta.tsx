@@ -25,7 +25,7 @@ type CuentaData = {
 };
 
 export default function CuentaScreen() {
-  const { user } = useAuth();
+  const { user, refreshUser } = useAuth();
   const [data, setData] = useState<CuentaData | null>(null);
   const [form, setForm] = useState({
     nombre: '',
@@ -40,51 +40,55 @@ export default function CuentaScreen() {
 
   useEffect(() => {
     if (user) {
-      loadCuenta();
+      void loadCuenta();
     } else {
       setLoading(false);
     }
   }, [user]);
 
   const normalizeRut = (value: string) =>
-    value
-      .trim()
-      .toLowerCase()
-      .replace(/\./g, '')
-      .replace(/-/g, '');
-
-  const getRutValue = () => {
-    if (user?.rut) return normalizeRut(user.rut);
-    if (user?.email) return normalizeRut(user.email.split('@')[0] ?? '');
-    return null;
-  };
+    value.trim().toLowerCase().replace(/\./g, '').replace(/-/g, '');
 
   const toFormValue = (value: number | string | null | undefined) =>
     value === null || value === undefined ? '' : String(value);
 
   const parseNumber = (value: string) => {
     const trimmed = value.trim().replace(',', '.');
-    if (!trimmed) return null;
+
+    if (!trimmed) {
+      return null;
+    }
+
     const parsed = Number(trimmed);
     return Number.isNaN(parsed) ? null : parsed;
   };
 
+  const getRutValue = () => {
+    if (data?.rut) return normalizeRut(data.rut);
+    if (user?.rut) return normalizeRut(user.rut);
+    return null;
+  };
+
   const loadCuenta = async () => {
+    if (!user) {
+      return;
+    }
+
     setLoading(true);
+
     const { data: row } = await supabase
       .from('profiles')
       .select('rut, nombre, edad, sexo, peso_kg, altura_cm')
-      .eq('user_id', user!.id)
+      .eq('user_id', user.id)
       .maybeSingle();
 
-    const rutValue = row?.rut ?? getRutValue();
     const nextData: CuentaData = {
-      rut: rutValue ?? null,
-      nombre: row?.nombre ?? null,
-      edad: row?.edad ?? null,
-      sexo: row?.sexo ?? null,
-      peso_kg: row?.peso_kg ?? null,
-      altura_cm: row?.altura_cm ?? null,
+      rut: row?.rut ?? user.rut ?? null,
+      nombre: row?.nombre ?? user.nombre ?? null,
+      edad: row?.edad ?? user.edad ?? null,
+      sexo: row?.sexo ?? user.sexo ?? null,
+      peso_kg: row?.peso_kg ?? user.peso_kg ?? null,
+      altura_cm: row?.altura_cm ?? user.altura_cm ?? null,
     };
 
     setData(nextData);
@@ -100,11 +104,13 @@ export default function CuentaScreen() {
   };
 
   const handleSave = async () => {
-    if (!user) return;
+    if (!user) {
+      return;
+    }
+
     const rutValue = getRutValue();
     const email =
-      user.email ??
-      (rutValue ? `${normalizeRut(rutValue)}@gym.local` : null);
+      user.email ?? (rutValue ? `${normalizeRut(rutValue)}@gym.local` : null);
 
     if (!email || !rutValue) {
       Alert.alert('Error', 'Faltan datos del usuario para guardar.');
@@ -112,6 +118,7 @@ export default function CuentaScreen() {
     }
 
     setSaving(true);
+
     const payload = {
       user_id: user.id,
       email,
@@ -130,7 +137,7 @@ export default function CuentaScreen() {
     setSaving(false);
 
     if (error) {
-      Alert.alert('Error', 'No se pudo guardar la información.');
+      Alert.alert('Error', 'No se pudo guardar la informacion.');
       return;
     }
 
@@ -143,10 +150,14 @@ export default function CuentaScreen() {
       altura_cm: payload.altura_cm,
     });
     setEditing(false);
+    await refreshUser();
   };
 
   const handleCancel = () => {
-    if (!data) return;
+    if (!data) {
+      return;
+    }
+
     setForm({
       nombre: toFormValue(data.nombre),
       edad: toFormValue(data.edad),
@@ -159,6 +170,7 @@ export default function CuentaScreen() {
 
   const formatSexo = (sexo: string | null) => {
     if (!sexo) return 'No especificado';
+
     const value = sexo.toLowerCase();
     if (value === 'hombre') return 'Hombre';
     if (value === 'mujer') return 'Mujer';
@@ -178,7 +190,7 @@ export default function CuentaScreen() {
 
   const formatEdad = (edad: number | null) => {
     if (edad === null || edad === undefined) return '-';
-    return `${edad} `;
+    return String(edad);
   };
 
   if (loading) {
@@ -279,7 +291,9 @@ export default function CuentaScreen() {
           />
           <InputRow
             label="Altura"
-            value={editing ? form.altura_cm : formatAltura(info?.altura_cm ?? null)}
+            value={
+              editing ? form.altura_cm : formatAltura(info?.altura_cm ?? null)
+            }
             placeholder="Altura en cm"
             onChangeText={(value) =>
               setForm((prev) => ({ ...prev, altura_cm: value }))
@@ -290,7 +304,7 @@ export default function CuentaScreen() {
         </View>
 
         <Text style={styles.note}>
-          Mejoras Pronto podrás llevar un seguimiento más detallado de tu progreso
+          Pronto podras llevar un seguimiento mas detallado de tu progreso.
         </Text>
       </ScrollView>
     </SafeAreaView>
@@ -445,6 +459,7 @@ const styles = StyleSheet.create({
   },
   note: {
     marginTop: 16,
+    marginBottom: 24,
     fontSize: 12,
     color: '#6b7280',
   },

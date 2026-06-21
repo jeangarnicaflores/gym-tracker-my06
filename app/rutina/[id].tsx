@@ -18,97 +18,117 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
 import { Rutina, Ejercicio } from '@/types/database.types';
-import { ArrowLeft, Check } from 'lucide-react-native';
+import {
+  createExerciseLogDraft,
+  ExerciseLogDraft,
+  resizeExerciseLogDraft,
+  sanitizeWeightInput,
+  serializeSeriesDraft,
+} from '@/lib/workoutTracking';
+import { getChileDateString } from '@/lib/chileDate';
+import {
+  ArrowLeft,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Minus,
+  Plus,
+} from 'lucide-react-native';
 
 const LOCAL_EXERCISE_IMAGES: Record<string, ImageSourcePropType> = {
-  'assets/images/Rutina A usuario1/Press de pecho en máquina.png': require('../../assets/images/Rutina A usuario1/Press de pecho en máquina.png'),
+  'assets/images/Rutina A usuario1/Crunch en polea alta de pie.png': require('../../assets/images/Rutina A usuario1/Crunch en polea alta de pie.png'),
   'assets/images/Rutina A usuario1/Pec Fly (Mariposa).png': require('../../assets/images/Rutina A usuario1/Pec Fly (Mariposa).png'),
   'assets/images/Rutina A usuario1/Press de hombros en máquina.png': require('../../assets/images/Rutina A usuario1/Press de hombros en máquina.png'),
-  'assets/images/Rutina A usuario1/Elevaciones laterales en máquina.png': require('../../assets/images/Rutina A usuario1/Elevaciones laterales en máquina.png'),
+  'assets/images/Rutina A usuario1/Press de pecho en máquina.png': require('../../assets/images/Rutina A usuario1/Press de pecho en máquina.png'),
+  'assets/images/Rutina A usuario1/Press superior con barra.png': require('../../assets/images/Rutina A usuario1/Press superior con barra.png'),
   'assets/images/Rutina A usuario1/Tríceps en polea.png': require('../../assets/images/Rutina A usuario1/Tríceps en polea.png'),
-  'assets/images/Rutina A usuario1/Crunch abdominal en máquina.png': require('../../assets/images/Rutina A usuario1/Crunch abdominal en máquina.png'),
   'assets/images/Rutina B usuario1/Crunch abdominal en máquina.png': require('../../assets/images/Rutina B usuario1/Crunch abdominal en máquina.png'),
   'assets/images/Rutina B usuario1/Curl de bíceps en máquina.png': require('../../assets/images/Rutina B usuario1/Curl de bíceps en máquina.png'),
   'assets/images/Rutina B usuario1/Curl martillo en polea.png': require('../../assets/images/Rutina B usuario1/Curl martillo en polea.png'),
   'assets/images/Rutina B usuario1/Face Pull.png': require('../../assets/images/Rutina B usuario1/Face Pull.png'),
   'assets/images/Rutina B usuario1/Jalón al pecho.png': require('../../assets/images/Rutina B usuario1/Jalón al pecho.png'),
   'assets/images/Rutina B usuario1/Remo en máquina con palanca.png': require('../../assets/images/Rutina B usuario1/Remo en máquina con palanca.png'),
+  'assets/images/Rutina C usuario1/Abductores en maquina.png': require('../../assets/images/Rutina C usuario1/Abductores en maquina.png'),
   'assets/images/Rutina C usuario1/Curl femoral sentado.webp': require('../../assets/images/Rutina C usuario1/Curl femoral sentado.webp'),
+  'assets/images/Rutina C usuario1/Elevación de Talones Sentado en Máquina.png': require('../../assets/images/Rutina C usuario1/Elevación de Talones Sentado en Máquina.png'),
   'assets/images/Rutina C usuario1/Extensión de cuádriceps.png': require('../../assets/images/Rutina C usuario1/Extensión de cuádriceps.png'),
   'assets/images/Rutina C usuario1/Prensa de piernas.png': require('../../assets/images/Rutina C usuario1/Prensa de piernas.png'),
-  'assets/images/Rutina C usuario1/Press de hombros en máquina.png': require('../../assets/images/Rutina C usuario1/Press de hombros en máquina.png'),
-  'assets/images/Rutina C usuario1/Remo al menton en polea.png': require('../../assets/images/Rutina C usuario1/Remo al menton en polea.png'),
-  'assets/images/Rutina C usuario1/Remo en máquina con palanca.png': require('../../assets/images/Rutina C usuario1/Remo al menton en polea.png'),
-  'assets/images/Rutina A usuario2/Press de Banca (Mancuerna o Barra).png': require('../../assets/images/Rutina A usuario2/Press de Banca (Mancuerna o Barra).png'),
-  'assets/images/Rutina A usuario2/Remo en Máquina o Polea Baja.png': require('../../assets/images/Rutina A usuario2/Remo en Máquina o Polea Baja.png'),
-  'assets/images/Rutina A usuario2/Press Militar (Mancuerna o Máquina).png': require('../../assets/images/Rutina A usuario2/Press Militar (Mancuerna o Máquina).png'),
   'assets/images/Rutina A usuario2/Aperturas en Peck Deck (Máquina).png': require('../../assets/images/Rutina A usuario2/Aperturas en Peck Deck (Máquina).png'),
+  'assets/images/Rutina A usuario2/Peck Deck (Máquina).png': require('../../assets/images/Rutina A usuario2/Peck Deck (Máquina).png'),
+  'assets/images/Rutina A usuario2/Press de Banca (Mancuerna o Barra).png': require('../../assets/images/Rutina A usuario2/Press de Banca (Mancuerna o Barra).png'),
+  'assets/images/Rutina A usuario2/Press Militar (Mancuerna o Máquina).png': require('../../assets/images/Rutina A usuario2/Press Militar (Mancuerna o Máquina).png'),
+  'assets/images/Rutina A usuario2/Remo en Máquina o Polea Baja.png': require('../../assets/images/Rutina A usuario2/Remo en Máquina o Polea Baja.png'),
   'assets/images/Rutina A usuario2/Tríceps en Polea Alta.png': require('../../assets/images/Rutina A usuario2/Tríceps en Polea Alta.png'),
-  'assets/images/Rutina B usuario2/Prensa de Piernas 45.png': require('../../assets/images/Rutina B usuario2/Prensa de Piernas 45.png'),
-  'assets/images/Rutina B usuario2/Extensión de cuádriceps.png': require('../../assets/images/Rutina B usuario2/Extensión de cuádriceps.png'),
-  'assets/images/Rutina B usuario2/Curl femoral sentado.webp': require('../../assets/images/Rutina B usuario2/Curl femoral sentado.webp'),
-  'assets/images/Rutina B usuario2/Puntillas en Máquina o Prensa.png': require('../../assets/images/Rutina B usuario2/Puntillas en Máquina o Prensa.png'),
   'assets/images/Rutina B usuario2/Abdominales Crunch en polea.png': require('../../assets/images/Rutina B usuario2/Abdominales Crunch en polea.png'),
+  'assets/images/Rutina B usuario2/Curl femoral sentado.webp': require('../../assets/images/Rutina B usuario2/Curl femoral sentado.webp'),
+  'assets/images/Rutina B usuario2/Extensión de cuádriceps.png': require('../../assets/images/Rutina B usuario2/Extensión de cuádriceps.png'),
+  'assets/images/Rutina B usuario2/Prensa de Piernas 45.png': require('../../assets/images/Rutina B usuario2/Prensa de Piernas 45.png'),
+  'assets/images/Rutina B usuario2/Puntillas en Máquina o Prensa.png': require('../../assets/images/Rutina B usuario2/Puntillas en Máquina o Prensa.png'),
+  'assets/images/Rutina C usuario2/Curl de Bíceps (Barra Z o Mancuerna).png': require('../../assets/images/Rutina C usuario2/Curl de Bíceps (Barra Z o Mancuerna).png'),
+  'assets/images/Rutina C usuario2/Elevaciones Laterales (Mancuernas).png': require('../../assets/images/Rutina C usuario2/Elevaciones Laterales (Mancuernas).png'),
   'assets/images/Rutina C usuario2/Jalón al pecho.png': require('../../assets/images/Rutina C usuario2/Jalón al pecho.png'),
   'assets/images/Rutina C usuario2/Press de Banca (Mancuerna o Barra).png': require('../../assets/images/Rutina C usuario2/Press de Banca (Mancuerna o Barra).png'),
   'assets/images/Rutina C usuario2/Press Superior (Mancuerna o Máquina).png': require('../../assets/images/Rutina C usuario2/Press Superior (Mancuerna o Máquina).png'),
   'assets/images/Rutina C usuario2/Remo a una mano con mancuerna.png': require('../../assets/images/Rutina C usuario2/Remo a una mano con mancuerna.png'),
-  'assets/images/Rutina C usuario2/Elevaciones Laterales (Mancuernas).png': require('../../assets/images/Rutina C usuario2/Elevaciones Laterales (Mancuernas).png'),
-  'assets/images/Rutina C usuario2/Curl de Bíceps (Barra Z o Mancuerna).png': require('../../assets/images/Rutina C usuario2/Curl de Bíceps (Barra Z o Mancuerna).png'),
-  'assets/images/Rutina D usuario2/Peso Muerto Rumano (Mancuerna).png': require('../../assets/images/Rutina D usuario2/Peso Muerto Rumano (Mancuerna).png'),
-  'assets/images/Rutina D usuario2/Zancadas (Lunges).png': require('../../assets/images/Rutina D usuario2/Zancadas (Lunges).png'),
   'assets/images/Rutina D usuario2/Abductores en máquina.png': require('../../assets/images/Rutina D usuario2/Abductores en máquina.png'),
   'assets/images/Rutina D usuario2/Elevación de piernas colgado.png': require('../../assets/images/Rutina D usuario2/Elevación de piernas colgado.png'),
+  'assets/images/Rutina D usuario2/Peso Muerto Rumano (Mancuerna).png': require('../../assets/images/Rutina D usuario2/Peso Muerto Rumano (Mancuerna).png'),
   'assets/images/Rutina D usuario2/Plancha Abdominal (Plank).png': require('../../assets/images/Rutina D usuario2/Plancha Abdominal (Plank).png'),
+  'assets/images/Rutina D usuario2/Zancadas (Lunges).png': require('../../assets/images/Rutina D usuario2/Zancadas (Lunges).png'),
 };
 
 const LOCAL_EXERCISE_IMAGES_BY_NAME: Record<string, ImageSourcePropType> = {
-  'Press de pecho en maquina': LOCAL_EXERCISE_IMAGES['assets/images/Rutina A usuario1/Press de pecho en máquina.png'],
-  'Press de pecho en máquina': LOCAL_EXERCISE_IMAGES['assets/images/Rutina A usuario1/Press de pecho en máquina.png'],
-  'Pec Fly (Mariposa)': LOCAL_EXERCISE_IMAGES['assets/images/Rutina A usuario1/Pec Fly (Mariposa).png'],
-  'Press de hombros en maquina': LOCAL_EXERCISE_IMAGES['assets/images/Rutina A usuario1/Press de hombros en máquina.png'],
-  'Press de hombros en máquina': LOCAL_EXERCISE_IMAGES['assets/images/Rutina A usuario1/Press de hombros en máquina.png'],
-  'Elevaciones laterales en maquina': LOCAL_EXERCISE_IMAGES['assets/images/Rutina A usuario1/Elevaciones laterales en máquina.png'],
-  'Elevaciones laterales en máquina': LOCAL_EXERCISE_IMAGES['assets/images/Rutina A usuario1/Elevaciones laterales en máquina.png'],
-  'Triceps en polea': LOCAL_EXERCISE_IMAGES['assets/images/Rutina A usuario1/Tríceps en polea.png'],
-  'Tríceps en polea': LOCAL_EXERCISE_IMAGES['assets/images/Rutina A usuario1/Tríceps en polea.png'],
-  'Crunch abdominal en maquina': LOCAL_EXERCISE_IMAGES['assets/images/Rutina A usuario1/Crunch abdominal en máquina.png'],
-  'Crunch abdominal en máquina': LOCAL_EXERCISE_IMAGES['assets/images/Rutina A usuario1/Crunch abdominal en máquina.png'],
-  'Jalon al pecho (polea alta)': LOCAL_EXERCISE_IMAGES['assets/images/Rutina B usuario1/Jalón al pecho.png'],
-  'Jalón al pecho': LOCAL_EXERCISE_IMAGES['assets/images/Rutina B usuario1/Jalón al pecho.png'],
-  'Remo en maquina con palanca': LOCAL_EXERCISE_IMAGES['assets/images/Rutina B usuario1/Remo en máquina con palanca.png'],
-  'Remo en máquina con palanca': LOCAL_EXERCISE_IMAGES['assets/images/Rutina B usuario1/Remo en máquina con palanca.png'],
-  'Face Pull (polea alta)': LOCAL_EXERCISE_IMAGES['assets/images/Rutina B usuario1/Face Pull.png'],
-  'Face Pull': LOCAL_EXERCISE_IMAGES['assets/images/Rutina B usuario1/Face Pull.png'],
-  'Curl de biceps en maquina': LOCAL_EXERCISE_IMAGES['assets/images/Rutina B usuario1/Curl de bíceps en máquina.png'],
-  'Curl de bíceps en máquina': LOCAL_EXERCISE_IMAGES['assets/images/Rutina B usuario1/Curl de bíceps en máquina.png'],
-  'Curl martillo en polea': LOCAL_EXERCISE_IMAGES['assets/images/Rutina B usuario1/Curl martillo en polea.png'],
-  'Prensa de piernas': LOCAL_EXERCISE_IMAGES['assets/images/Rutina C usuario1/Prensa de piernas.png'],
-  'Extension de cuadriceps': LOCAL_EXERCISE_IMAGES['assets/images/Rutina C usuario1/Extensión de cuádriceps.png'],
-  'Extensión de cuádriceps': LOCAL_EXERCISE_IMAGES['assets/images/Rutina C usuario1/Extensión de cuádriceps.png'],
-  'Curl femoral sentado': LOCAL_EXERCISE_IMAGES['assets/images/Rutina C usuario1/Curl femoral sentado.webp'],
-  'Remo al menton en polea': LOCAL_EXERCISE_IMAGES['assets/images/Rutina C usuario1/Remo al menton en polea.png'],
-  'Remo al mentón en polea': LOCAL_EXERCISE_IMAGES['assets/images/Rutina C usuario1/Remo al menton en polea.png'],
-  'Press de Banca (Mancuerna o Barra)': LOCAL_EXERCISE_IMAGES['assets/images/Rutina A usuario2/Press de Banca (Mancuerna o Barra).png'],
-  'Remo en Máquina o Polea Baja': LOCAL_EXERCISE_IMAGES['assets/images/Rutina A usuario2/Remo en Máquina o Polea Baja.png'],
-  'Press Militar (Mancuerna o Máquina)': LOCAL_EXERCISE_IMAGES['assets/images/Rutina A usuario2/Press Militar (Mancuerna o Máquina).png'],
-  'Aperturas en Peck Deck': LOCAL_EXERCISE_IMAGES['assets/images/Rutina A usuario2/Aperturas en Peck Deck (Máquina).png'],
-  'Tríceps en Polea Alta': LOCAL_EXERCISE_IMAGES['assets/images/Rutina A usuario2/Tríceps en Polea Alta.png'],
-  'Prensa de Piernas 45': LOCAL_EXERCISE_IMAGES['assets/images/Rutina B usuario2/Prensa de Piernas 45.png'],
-  'Extensión de Cuádriceps': LOCAL_EXERCISE_IMAGES['assets/images/Rutina B usuario2/Extensión de cuádriceps.png'],
-  'Curl Femoral': LOCAL_EXERCISE_IMAGES['assets/images/Rutina B usuario2/Curl femoral sentado.webp'],
-  'Puntillas en Máquina': LOCAL_EXERCISE_IMAGES['assets/images/Rutina B usuario2/Puntillas en Máquina o Prensa.png'],
+  'Abdominales Crunch en polea': LOCAL_EXERCISE_IMAGES['assets/images/Rutina B usuario2/Abdominales Crunch en polea.png'],
   'Abdominales: Crunch en Polea': LOCAL_EXERCISE_IMAGES['assets/images/Rutina B usuario2/Abdominales Crunch en polea.png'],
-  'Jalón al Pecho': LOCAL_EXERCISE_IMAGES['assets/images/Rutina C usuario2/Jalón al pecho.png'],
-  'Press Superior (Mancuerna o Máquina)': LOCAL_EXERCISE_IMAGES['assets/images/Rutina C usuario2/Press Superior (Mancuerna o Máquina).png'],
-  'Remo a Una Mano con Mancuerna': LOCAL_EXERCISE_IMAGES['assets/images/Rutina C usuario2/Remo a una mano con mancuerna.png'],
-  'Elevaciones Laterales': LOCAL_EXERCISE_IMAGES['assets/images/Rutina C usuario2/Elevaciones Laterales (Mancuernas).png'],
+  'Abductores en m?quina': LOCAL_EXERCISE_IMAGES['assets/images/Rutina C usuario1/Abductores en maquina.png'],
+  'Abductores en maquina': LOCAL_EXERCISE_IMAGES['assets/images/Rutina C usuario1/Abductores en maquina.png'],
+  'Abductores en máquina': LOCAL_EXERCISE_IMAGES['assets/images/Rutina D usuario2/Abductores en máquina.png'],
+  'Aperturas en Peck Deck': LOCAL_EXERCISE_IMAGES['assets/images/Rutina A usuario2/Aperturas en Peck Deck (M?quina).png'],
+  'Aperturas en Peck Deck (Máquina)': LOCAL_EXERCISE_IMAGES['assets/images/Rutina A usuario2/Aperturas en Peck Deck (Máquina).png'],
+  'Crunch abdominal en maquina': LOCAL_EXERCISE_IMAGES['assets/images/Rutina B usuario1/Crunch abdominal en m?quina.png'],
+  'Crunch abdominal en máquina': LOCAL_EXERCISE_IMAGES['assets/images/Rutina B usuario1/Crunch abdominal en máquina.png'],
+  'Crunch en polea alta de pie': LOCAL_EXERCISE_IMAGES['assets/images/Rutina A usuario1/Crunch en polea alta de pie.png'],
   'Curl de Bíceps (Barra Z o Mancuerna)': LOCAL_EXERCISE_IMAGES['assets/images/Rutina C usuario2/Curl de Bíceps (Barra Z o Mancuerna).png'],
+  'Curl de biceps en maquina': LOCAL_EXERCISE_IMAGES['assets/images/Rutina B usuario1/Curl de b?ceps en m?quina.png'],
+  'Curl de bíceps en máquina': LOCAL_EXERCISE_IMAGES['assets/images/Rutina B usuario1/Curl de bíceps en máquina.png'],
+  'Curl Femoral': LOCAL_EXERCISE_IMAGES['assets/images/Rutina B usuario2/Curl femoral sentado.webp'],
+  'Curl femoral sentado': LOCAL_EXERCISE_IMAGES['assets/images/Rutina C usuario1/Curl femoral sentado.webp'],
+  'Curl martillo en polea': LOCAL_EXERCISE_IMAGES['assets/images/Rutina B usuario1/Curl martillo en polea.png'],
+  'Elevaci?n de Piernas Colgado': LOCAL_EXERCISE_IMAGES['assets/images/Rutina D usuario2/Elevaci?n de piernas colgado.png'],
+  'Elevación de piernas colgado': LOCAL_EXERCISE_IMAGES['assets/images/Rutina D usuario2/Elevación de piernas colgado.png'],
+  'Elevacion de Talones Sentado en Maquina': LOCAL_EXERCISE_IMAGES['assets/images/Rutina C usuario1/Elevaci?n de Talones Sentado en M?quina.png'],
+  'Elevación de Talones Sentado en Máquina': LOCAL_EXERCISE_IMAGES['assets/images/Rutina C usuario1/Elevación de Talones Sentado en Máquina.png'],
+  'Elevaciones Laterales': LOCAL_EXERCISE_IMAGES['assets/images/Rutina C usuario2/Elevaciones Laterales (Mancuernas).png'],
+  'Elevaciones Laterales (Mancuernas)': LOCAL_EXERCISE_IMAGES['assets/images/Rutina C usuario2/Elevaciones Laterales (Mancuernas).png'],
+  'Extension de cuadriceps': LOCAL_EXERCISE_IMAGES['assets/images/Rutina C usuario1/Extensi?n de cu?driceps.png'],
+  'Extensión de cuádriceps': LOCAL_EXERCISE_IMAGES['assets/images/Rutina C usuario1/Extensión de cuádriceps.png'],
+  'Face Pull': LOCAL_EXERCISE_IMAGES['assets/images/Rutina B usuario1/Face Pull.png'],
+  'Jalón al pecho': LOCAL_EXERCISE_IMAGES['assets/images/Rutina B usuario1/Jalón al pecho.png'],
+  'Jalon al pecho (polea alta)': LOCAL_EXERCISE_IMAGES['assets/images/Rutina B usuario1/Jal?n al pecho.png'],
+  'Pec Fly (Mariposa)': LOCAL_EXERCISE_IMAGES['assets/images/Rutina A usuario1/Pec Fly (Mariposa).png'],
+  'Peck Deck (Máquina)': LOCAL_EXERCISE_IMAGES['assets/images/Rutina A usuario2/Peck Deck (Máquina).png'],
   'Peso Muerto Rumano': LOCAL_EXERCISE_IMAGES['assets/images/Rutina D usuario2/Peso Muerto Rumano (Mancuerna).png'],
-  'Zancadas (Lunges)': LOCAL_EXERCISE_IMAGES['assets/images/Rutina D usuario2/Zancadas (Lunges).png'],
-  'Abductores en Máquina': LOCAL_EXERCISE_IMAGES['assets/images/Rutina D usuario2/Abductores en máquina.png'],
-  'Elevación de Piernas Colgado': LOCAL_EXERCISE_IMAGES['assets/images/Rutina D usuario2/Elevación de piernas colgado.png'],
+  'Peso Muerto Rumano (Mancuerna)': LOCAL_EXERCISE_IMAGES['assets/images/Rutina D usuario2/Peso Muerto Rumano (Mancuerna).png'],
   'Plancha Abdominal': LOCAL_EXERCISE_IMAGES['assets/images/Rutina D usuario2/Plancha Abdominal (Plank).png'],
+  'Plancha Abdominal (Plank)': LOCAL_EXERCISE_IMAGES['assets/images/Rutina D usuario2/Plancha Abdominal (Plank).png'],
+  'Prensa de piernas': LOCAL_EXERCISE_IMAGES['assets/images/Rutina C usuario1/Prensa de piernas.png'],
+  'Prensa de Piernas 45': LOCAL_EXERCISE_IMAGES['assets/images/Rutina B usuario2/Prensa de Piernas 45.png'],
+  'Press de Banca (Mancuerna o Barra)': LOCAL_EXERCISE_IMAGES['assets/images/Rutina A usuario2/Press de Banca (Mancuerna o Barra).png'],
+  'Press de hombros en máquina': LOCAL_EXERCISE_IMAGES['assets/images/Rutina A usuario1/Press de hombros en máquina.png'],
+  'Press de pecho en maquina': LOCAL_EXERCISE_IMAGES['assets/images/Rutina A usuario1/Press de pecho en m?quina.png'],
+  'Press de pecho en máquina': LOCAL_EXERCISE_IMAGES['assets/images/Rutina A usuario1/Press de pecho en máquina.png'],
+  'Press Militar (Mancuerna o Máquina)': LOCAL_EXERCISE_IMAGES['assets/images/Rutina A usuario2/Press Militar (Mancuerna o Máquina).png'],
+  'Press Superior (Mancuerna o Máquina)': LOCAL_EXERCISE_IMAGES['assets/images/Rutina C usuario2/Press Superior (Mancuerna o Máquina).png'],
+  'Press superior con barra': LOCAL_EXERCISE_IMAGES['assets/images/Rutina A usuario1/Press superior con barra.png'],
+  'Puntillas en M?quina': LOCAL_EXERCISE_IMAGES['assets/images/Rutina B usuario2/Puntillas en M?quina o Prensa.png'],
+  'Puntillas en Máquina o Prensa': LOCAL_EXERCISE_IMAGES['assets/images/Rutina B usuario2/Puntillas en Máquina o Prensa.png'],
+  'Remo a una mano con mancuerna': LOCAL_EXERCISE_IMAGES['assets/images/Rutina C usuario2/Remo a una mano con mancuerna.png'],
+  'Remo en máquina con palanca': LOCAL_EXERCISE_IMAGES['assets/images/Rutina B usuario1/Remo en máquina con palanca.png'],
+  'Remo en Máquina o Polea Baja': LOCAL_EXERCISE_IMAGES['assets/images/Rutina A usuario2/Remo en Máquina o Polea Baja.png'],
+  'Triceps en polea': LOCAL_EXERCISE_IMAGES['assets/images/Rutina A usuario1/Tr?ceps en polea.png'],
+  'Tríceps en polea': LOCAL_EXERCISE_IMAGES['assets/images/Rutina A usuario1/Tríceps en polea.png'],
+  'Tríceps en Polea Alta': LOCAL_EXERCISE_IMAGES['assets/images/Rutina A usuario2/Tríceps en Polea Alta.png'],
+  'Zancadas (Lunges)': LOCAL_EXERCISE_IMAGES['assets/images/Rutina D usuario2/Zancadas (Lunges).png'],
 };
 
 const normalizeImageKey = (value: string) =>
@@ -152,17 +172,35 @@ const resolveExerciseImage = (
   return null;
 };
 
+const dedupeExercises = (items: Ejercicio[]) => {
+  const seen = new Set<string>();
+
+  return items.filter((item) => {
+    const key = `${item.orden}-${normalizeImageKey(item.nombre)}`;
+
+    if (seen.has(key)) {
+      return false;
+    }
+
+    seen.add(key);
+    return true;
+  });
+};
+
 export default function RutinaDetailScreen() {
   const { id } = useLocalSearchParams();
   const router = useRouter();
   const { user } = useAuth();
   const [rutina, setRutina] = useState<Rutina | null>(null);
   const [ejercicios, setEjercicios] = useState<Ejercicio[]>([]);
+  const [exerciseLogs, setExerciseLogs] = useState<
+    Record<string, ExerciseLogDraft>
+  >({});
+  const [expandedExerciseId, setExpandedExerciseId] = useState<string | null>(
+    null
+  );
   const [completedExercises, setCompletedExercises] = useState<Set<string>>(
     new Set()
-  );
-  const [exerciseWeights, setExerciseWeights] = useState<Record<string, string>>(
-    {}
   );
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -188,7 +226,18 @@ export default function RutinaDetailScreen() {
       .order('orden', { ascending: true });
 
     if (rutinaData) setRutina(rutinaData);
-    if (ejerciciosData) setEjercicios(ejerciciosData);
+    if (ejerciciosData) {
+      const uniqueExercises = dedupeExercises(ejerciciosData);
+      setEjercicios(uniqueExercises);
+      setExerciseLogs(
+        Object.fromEntries(
+          uniqueExercises.map((ejercicio) => [
+            ejercicio.id,
+            createExerciseLogDraft(ejercicio.series),
+          ])
+        )
+      );
+    }
     setLoading(false);
   };
 
@@ -202,27 +251,73 @@ export default function RutinaDetailScreen() {
     setCompletedExercises(newCompleted);
   };
 
-  const handleWeightChange = (ejercicioId: string, value: string) => {
-    const sanitizedValue = value.replace(',', '.').replace(/[^0-9.]/g, '');
-    const parts = sanitizedValue.split('.');
-    const normalizedValue =
-      parts.length <= 2
-        ? parts[0] + (parts[1] !== undefined ? `.${parts[1].slice(0, 2)}` : '')
-        : `${parts[0]}.${parts.slice(1).join('').slice(0, 2)}`;
-
-    setExerciseWeights((current) => ({
-      ...current,
-      [ejercicioId]: normalizedValue,
-    }));
+  const toggleExpandedExercise = (ejercicioId: string) => {
+    setExpandedExerciseId((current) =>
+      current === ejercicioId ? null : ejercicioId
+    );
   };
 
-  const parseWeight = (value?: string) => {
-    if (!value?.trim()) {
-      return null;
-    }
+  const getExerciseLog = (ejercicio: Ejercicio) => {
+    return exerciseLogs[ejercicio.id] ?? createExerciseLogDraft(ejercicio.series);
+  };
 
-    const parsed = Number(value);
-    return Number.isFinite(parsed) ? parsed : null;
+  const handleSeriesCountChange = (ejercicio: Ejercicio, delta: number) => {
+    setExerciseLogs((current) => {
+      const currentDraft =
+        current[ejercicio.id] ?? createExerciseLogDraft(ejercicio.series);
+
+      return {
+        ...current,
+        [ejercicio.id]: resizeExerciseLogDraft(
+          currentDraft,
+          currentDraft.seriesCount + delta
+        ),
+      };
+    });
+  };
+
+  const handleSetFieldChange = (
+    ejercicio: Ejercicio,
+    setIndex: number,
+    field: 'reps' | 'peso',
+    value: string
+  ) => {
+    setExerciseLogs((current) => {
+      const currentDraft =
+        current[ejercicio.id] ?? createExerciseLogDraft(ejercicio.series);
+
+      return {
+        ...current,
+        [ejercicio.id]: {
+          ...currentDraft,
+          sets: currentDraft.sets.map((set, index) => {
+            if (index !== setIndex) {
+              return set;
+            }
+
+            if (field === 'peso') {
+              return {
+                ...set,
+                peso: sanitizeWeightInput(value),
+              };
+            }
+
+            return {
+              ...set,
+              reps: value.slice(0, 20),
+            };
+          }),
+        },
+      };
+    });
+  };
+
+  const getFilledSeriesCount = (ejercicio: Ejercicio) => {
+    const exerciseLog = getExerciseLog(ejercicio);
+
+    return exerciseLog.sets
+      .slice(0, exerciseLog.seriesCount)
+      .filter((set) => set.reps.trim() || set.peso.trim()).length;
   };
 
   const handleFinishWorkout = async () => {
@@ -237,7 +332,7 @@ export default function RutinaDetailScreen() {
 
     setSaving(true);
 
-    const today = new Date().toISOString().split('T')[0];
+    const today = getChileDateString();
 
     const { data: existingWorkout } = await supabase
       .from('entrenamientos_realizados')
@@ -278,11 +373,20 @@ export default function RutinaDetailScreen() {
 
     const completedExerciseEntries = ejercicios
       .filter((ejercicio) => completedExercises.has(ejercicio.id))
-      .map((ejercicio) => ({
-        entrenamiento_id: workout.id,
-        ejercicio_id: ejercicio.id,
-        peso_kg: parseWeight(exerciseWeights[ejercicio.id]),
-      }));
+      .map((ejercicio) => {
+        const seriesRealizadas = serializeSeriesDraft(getExerciseLog(ejercicio));
+        const pesosRegistrados = seriesRealizadas
+          .map((serie) => serie.peso_kg)
+          .filter((peso): peso is number => peso !== null);
+
+        return {
+          entrenamiento_id: workout.id,
+          ejercicio_id: ejercicio.id,
+          peso_kg:
+            pesosRegistrados.length > 0 ? Math.max(...pesosRegistrados) : null,
+          series_realizadas: seriesRealizadas,
+        };
+      });
 
     const { error: detailError } = await supabase
       .from('ejercicios_realizados')
@@ -291,16 +395,21 @@ export default function RutinaDetailScreen() {
     setSaving(false);
 
     if (detailError) {
-      await supabase.from('entrenamientos_realizados').delete().eq('id', workout.id);
-      Alert.alert('Error', 'No se pudieron guardar los pesos del entrenamiento.', [
-        { text: 'OK' },
-      ]);
+      await supabase
+        .from('entrenamientos_realizados')
+        .delete()
+        .eq('id', workout.id);
+      Alert.alert(
+        'Error',
+        'No se pudieron guardar las series y los pesos del entrenamiento.',
+        [{ text: 'OK' }]
+      );
       return;
     }
 
     Alert.alert(
       'Entrenamiento registrado',
-      'Tu entrenamiento y los pesos usados fueron guardados exitosamente.',
+      'Tu entrenamiento, las series, las repeticiones y los pesos quedaron guardados.',
       [
         {
           text: 'OK',
@@ -369,6 +478,9 @@ export default function RutinaDetailScreen() {
       <ScrollView style={styles.content}>
         {ejercicios.map((ejercicio) => {
           const isCompleted = completedExercises.has(ejercicio.id);
+          const isExpanded = expandedExerciseId === ejercicio.id;
+          const exerciseLog = getExerciseLog(ejercicio);
+          const filledSeriesCount = getFilledSeriesCount(ejercicio);
           const imageSource = resolveExerciseImage(
             ejercicio.imagen_url,
             ejercicio.nombre
@@ -381,6 +493,7 @@ export default function RutinaDetailScreen() {
                 isCompleted && styles.ejercicioCardCompleted,
               ]}
             >
+              <View style={styles.ejercicioTopRow}>
               {imageSource ? (
                 <Image source={imageSource} style={styles.ejercicioImage} />
               ) : (
@@ -399,32 +512,144 @@ export default function RutinaDetailScreen() {
                 <Text style={styles.ejercicioDetails}>
                   {ejercicio.series} series × {ejercicio.reps} reps
                 </Text>
+                <Text style={styles.ejercicioProgressText}>
+                  Hoy: {exerciseLog.seriesCount} series
+                  {filledSeriesCount > 0 ? `, ${filledSeriesCount} con datos` : ''}
+                </Text>
               </View>
 
-              <View style={styles.weightRow}>
-                <Text style={styles.weightLabel}>Peso usado (kg)</Text>
-                <TextInput
-                  value={exerciseWeights[ejercicio.id] ?? ''}
-                  onChangeText={(value) =>
-                    handleWeightChange(ejercicio.id, value)
-                  }
-                  placeholder="Ej: 23 o 30"
-                  keyboardType="decimal-pad"
-                  style={styles.weightInput}
-                  placeholderTextColor="#9ca3af"
-                />
+              <View style={styles.cardActions}>
+                <TouchableOpacity
+                  style={styles.expandButton}
+                  onPress={() => toggleExpandedExercise(ejercicio.id)}
+                  activeOpacity={0.85}
+                >
+                  <Text style={styles.expandButtonText}>
+                    {isExpanded ? 'Ocultar' : 'Registrar series'}
+                  </Text>
+                  {isExpanded ? (
+                    <ChevronUp size={18} color="#2563eb" strokeWidth={2.5} />
+                  ) : (
+                    <ChevronDown size={18} color="#2563eb" strokeWidth={2.5} />
+                  )}
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={[
+                    styles.checkbox,
+                    isCompleted && styles.checkboxCompleted,
+                  ]}
+                  onPress={() => toggleExercise(ejercicio.id)}
+                  activeOpacity={0.8}
+                >
+                  {isCompleted && (
+                    <Check size={20} color="#fff" strokeWidth={3} />
+                  )}
+                </TouchableOpacity>
+              </View>
               </View>
 
-              <TouchableOpacity
-                style={[
-                  styles.checkbox,
-                  isCompleted && styles.checkboxCompleted,
-                ]}
-                onPress={() => toggleExercise(ejercicio.id)}
-                activeOpacity={0.8}
-              >
-                {isCompleted && <Check size={20} color="#fff" strokeWidth={3} />}
-              </TouchableOpacity>
+              {isExpanded ? (
+                <View style={styles.seriesPanel}>
+                  <View style={styles.seriesHeaderRow}>
+                    <View style={styles.seriesHeaderTextGroup}>
+                      <Text style={styles.seriesPanelTitle}>
+                        Series realizadas hoy
+                      </Text>
+                      <Text style={styles.seriesPanelHint}>
+                        Objetivo sugerido: {ejercicio.series} series de{' '}
+                        {ejercicio.reps} reps
+                      </Text>
+                    </View>
+
+                    <View style={styles.seriesStepper}>
+                      <TouchableOpacity
+                        style={[
+                          styles.seriesStepperButton,
+                          exerciseLog.seriesCount <= 1 &&
+                            styles.seriesStepperButtonDisabled,
+                        ]}
+                        onPress={() => handleSeriesCountChange(ejercicio, -1)}
+                        disabled={exerciseLog.seriesCount <= 1}
+                      >
+                        <Minus size={16} color="#111827" strokeWidth={2.5} />
+                      </TouchableOpacity>
+
+                      <Text style={styles.seriesStepperValue}>
+                        {exerciseLog.seriesCount}
+                      </Text>
+
+                      <TouchableOpacity
+                        style={[
+                          styles.seriesStepperButton,
+                          exerciseLog.seriesCount >= 12 &&
+                            styles.seriesStepperButtonDisabled,
+                        ]}
+                        onPress={() => handleSeriesCountChange(ejercicio, 1)}
+                        disabled={exerciseLog.seriesCount >= 12}
+                      >
+                        <Plus size={16} color="#111827" strokeWidth={2.5} />
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+
+                  {exerciseLog.sets
+                    .slice(0, exerciseLog.seriesCount)
+                    .map((set, index) => (
+                      <View
+                        key={`${ejercicio.id}-serie-${index + 1}`}
+                        style={styles.setCard}
+                      >
+                        <Text style={styles.setCardTitle}>
+                          Serie {index + 1}
+                        </Text>
+                        <View style={styles.setInputsRow}>
+                          <View style={styles.setInputGroup}>
+                            <Text style={styles.setLabel}>Reps hechas</Text>
+                            <TextInput
+                              value={set.reps}
+                              onChangeText={(value) =>
+                                handleSetFieldChange(
+                                  ejercicio,
+                                  index,
+                                  'reps',
+                                  value
+                                )
+                              }
+                              placeholder={ejercicio.reps}
+                              style={styles.setInput}
+                              placeholderTextColor="#9ca3af"
+                            />
+                          </View>
+
+                          <View
+                            style={[
+                              styles.setInputGroup,
+                              styles.setInputGroupCompact,
+                            ]}
+                          >
+                            <Text style={styles.setLabel}>Peso (kg)</Text>
+                            <TextInput
+                              value={set.peso}
+                              onChangeText={(value) =>
+                                handleSetFieldChange(
+                                  ejercicio,
+                                  index,
+                                  'peso',
+                                  value
+                                )
+                              }
+                              placeholder="Ej: 25"
+                              keyboardType="decimal-pad"
+                              style={styles.setInput}
+                              placeholderTextColor="#9ca3af"
+                            />
+                          </View>
+                        </View>
+                      </View>
+                    ))}
+                </View>
+              ) : null}
             </View>
           );
         })}
@@ -447,7 +672,7 @@ export default function RutinaDetailScreen() {
               <Text style={styles.finishButtonText}>
                 {allCompleted
                   ? 'Finalizar Entrenamiento'
-                  : `Completa ${ejercicios.length - completedExercises.size} ejercicio${ejercicios.length - completedExercises.size !== 1 ? 's' : ''} más`}
+                  : `Completa ${ejercicios.length - completedExercises.size} ejercicio${ejercicios.length - completedExercises.size !== 1 ? 's' : ''} mas`}
               </Text>
             </>
           )}
@@ -495,21 +720,25 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingHorizontal: 20,
     paddingTop: 20,
+    paddingBottom: 24,
   },
   ejercicioCard: {
     backgroundColor: '#fff',
-    borderRadius: 12,
+    borderRadius: 16,
     padding: 16,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
     marginBottom: 12,
     borderWidth: 2,
     borderColor: '#e5e7eb',
+    gap: 14,
   },
   ejercicioCardCompleted: {
     borderColor: '#10b981',
     backgroundColor: '#f0fdf4',
+  },
+  ejercicioTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
   },
   ejercicioImage: {
     width: 60,
@@ -538,25 +767,32 @@ const styles = StyleSheet.create({
     color: '#6b7280',
     marginTop: 4,
   },
-  weightRow: {
-    gap: 6,
-    width: 110,
-  },
-  weightLabel: {
+  ejercicioProgressText: {
     fontSize: 12,
+    color: '#0f766e',
     fontWeight: '600',
-    color: '#4b5563',
+    marginTop: 6,
   },
-  weightInput: {
-    borderWidth: 1,
-    borderColor: '#d1d5db',
-    borderRadius: 10,
+  cardActions: {
+    alignItems: 'flex-end',
+    gap: 12,
+    width: 132,
+  },
+  expandButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
     paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: 14,
-    color: '#111827',
-    backgroundColor: '#fff',
-    minWidth: 110,
+    paddingVertical: 8,
+    borderRadius: 999,
+    backgroundColor: '#eff6ff',
+    width: '100%',
+  },
+  expandButtonText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#2563eb',
   },
   checkbox: {
     width: 28,
@@ -570,6 +806,95 @@ const styles = StyleSheet.create({
   checkboxCompleted: {
     backgroundColor: '#10b981',
     borderColor: '#10b981',
+  },
+  seriesPanel: {
+    borderTopWidth: 1,
+    borderTopColor: '#e5e7eb',
+    paddingTop: 14,
+    gap: 12,
+  },
+  seriesHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  seriesHeaderTextGroup: {
+    flex: 1,
+    gap: 4,
+  },
+  seriesPanelTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#111827',
+  },
+  seriesPanelHint: {
+    fontSize: 13,
+    color: '#6b7280',
+  },
+  seriesStepper: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  seriesStepperButton: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#d1d5db',
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#fff',
+  },
+  seriesStepperButtonDisabled: {
+    opacity: 0.4,
+  },
+  seriesStepperValue: {
+    minWidth: 20,
+    textAlign: 'center',
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#111827',
+  },
+  setCard: {
+    backgroundColor: '#f8fafc',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#e5e7eb',
+    padding: 12,
+    gap: 10,
+  },
+  setCardTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#111827',
+  },
+  setInputsRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  setInputGroup: {
+    flex: 1,
+    gap: 6,
+  },
+  setInputGroupCompact: {
+    maxWidth: 130,
+  },
+  setLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#4b5563',
+  },
+  setInput: {
+    borderWidth: 1,
+    borderColor: '#d1d5db',
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 14,
+    color: '#111827',
+    backgroundColor: '#fff',
   },
   footer: {
     padding: 20,

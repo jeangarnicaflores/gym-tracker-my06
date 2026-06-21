@@ -53,10 +53,17 @@ export interface EntrenamientoRealizado {
   created_at: string;
 }
 
+export interface SerieRealizada {
+  serie: number;
+  reps: string | null;
+  peso_kg: number | null;
+}
+
 export interface EjercicioRealizado {
   id: string;
   entrenamiento_id: string;
   ejercicio_id: string;
   peso_kg: number | null;
+  series_realizadas: SerieRealizada[] | null;
   created_at: string;
 }
