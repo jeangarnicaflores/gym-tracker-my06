@@ -10,6 +10,7 @@ import {
   StatusBar,
   TouchableOpacity,
 } from 'react-native';
+import { useIsFocused } from '@react-navigation/native';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
 import {
@@ -32,7 +33,7 @@ import {
 import { Check, ChevronDown, ChevronUp, Dumbbell } from 'lucide-react-native';
 
 interface EjercicioRealizadoConEjercicio extends EjercicioRealizado {
-  ejercicios: Ejercicio;
+  ejercicios: Ejercicio | null;
 }
 
 interface EntrenamientoConRutina extends EntrenamientoRealizado {
@@ -50,30 +51,119 @@ export default function SeguimientoScreen() {
   >({});
   const [loading, setLoading] = useState(true);
   const { user } = useAuth();
+  const isFocused = useIsFocused();
 
   useEffect(() => {
-    if (user) {
+    if (user && isFocused) {
       loadEntrenamientos();
     }
-  }, [user]);
+  }, [isFocused, user]);
 
   const loadEntrenamientos = async () => {
+    setLoading(true);
     const { startDateString, endDateString } = getChileWeekRange();
 
-    const { data } = await supabase
+    const { data: workoutRows, error: workoutsError } = await supabase
       .from('entrenamientos_realizados')
-      .select('*, rutinas(*), ejercicios_realizados(*, ejercicios(*))')
+      .select('*, rutinas(*)')
       .eq('user_id', user!.id)
       .gte('fecha', startDateString)
       .lte('fecha', endDateString)
       .order('fecha', { ascending: true });
 
-    if (data) {
-      const workouts = data as EntrenamientoConRutina[];
-      setEntrenamientos(workouts);
-      setExpandedWorkoutId(workouts[workouts.length - 1]?.id ?? null);
+    if (workoutsError) {
+      console.error('No se pudieron cargar los entrenamientos:', workoutsError);
+      setEntrenamientos([]);
+      setExpandedWorkoutId(null);
+      setExpandedExerciseKeys({});
+      setLoading(false);
+      return;
     }
 
+    const workoutsWithRutina =
+      ((workoutRows as (EntrenamientoRealizado & { rutinas: Rutina })[] | null) ??
+        []);
+    const workoutIds = workoutsWithRutina.map((workout) => workout.id);
+
+    let exerciseLogs: EjercicioRealizado[] = [];
+
+    if (workoutIds.length > 0) {
+      const { data: exerciseLogRows, error: exerciseLogsError } = await supabase
+        .from('ejercicios_realizados')
+        .select('*')
+        .in('entrenamiento_id', workoutIds);
+
+      if (exerciseLogsError) {
+        console.error(
+          'No se pudieron cargar los ejercicios realizados:',
+          exerciseLogsError
+        );
+      } else {
+        exerciseLogs = (exerciseLogRows as EjercicioRealizado[] | null) ?? [];
+      }
+    }
+
+    const exerciseIds = Array.from(
+      new Set(exerciseLogs.map((exerciseLog) => exerciseLog.ejercicio_id))
+    );
+
+    let exercisesById: Record<string, Ejercicio> = {};
+
+    if (exerciseIds.length > 0) {
+      const { data: exerciseRows, error: exercisesError } = await supabase
+        .from('ejercicios')
+        .select('*')
+        .in('id', exerciseIds);
+
+      if (exercisesError) {
+        console.error('No se pudieron cargar los ejercicios:', exercisesError);
+      } else {
+        exercisesById = Object.fromEntries(
+          (((exerciseRows as Ejercicio[] | null) ?? []).map((exercise) => [
+            exercise.id,
+            exercise,
+          ]))
+        );
+      }
+    }
+
+    const exerciseLogsByWorkoutId = exerciseLogs.reduce<
+      Record<string, EjercicioRealizadoConEjercicio[]>
+    >((accumulator, exerciseLog) => {
+      const workoutExerciseLogs =
+        accumulator[exerciseLog.entrenamiento_id] ?? [];
+
+      workoutExerciseLogs.push({
+        ...exerciseLog,
+        ejercicios: exercisesById[exerciseLog.ejercicio_id] ?? null,
+      });
+
+      accumulator[exerciseLog.entrenamiento_id] = workoutExerciseLogs;
+      return accumulator;
+    }, {});
+
+    const workouts: EntrenamientoConRutina[] = workoutsWithRutina.map(
+      (workout) => ({
+        ...workout,
+        ejercicios_realizados: exerciseLogsByWorkoutId[workout.id] ?? [],
+      })
+    );
+
+    setEntrenamientos(workouts);
+    setExpandedExerciseKeys((current) =>
+      Object.fromEntries(
+        Object.entries(current).filter(([key]) =>
+          workouts.some((workout) => key.startsWith(`${workout.id}:`))
+        )
+      )
+    );
+    setExpandedWorkoutId((current) => {
+      if (current && workouts.some((workout) => workout.id === current)) {
+        return current;
+      }
+
+      return workouts[workouts.length - 1]?.id ?? null;
+    });
     setLoading(false);
   };
 

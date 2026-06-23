@@ -334,22 +334,53 @@ export default function RutinaDetailScreen() {
 
     const today = getChileDateString();
 
-    const { data: existingWorkout } = await supabase
+    const {
+      data: existingWorkouts,
+      error: existingWorkoutsError,
+    } = await supabase
       .from('entrenamientos_realizados')
-      .select('*')
+      .select('id')
       .eq('user_id', user!.id)
       .eq('rutina_id', id)
-      .eq('fecha', today)
-      .maybeSingle();
+      .eq('fecha', today);
 
-    if (existingWorkout) {
-      Alert.alert(
-        'Ya registrado',
-        'Ya has registrado esta rutina hoy.',
-        [{ text: 'OK' }]
+    if (existingWorkoutsError) {
+      console.error(
+        'No se pudo comprobar si ya existían entrenamientos hoy:',
+        existingWorkoutsError
       );
       setSaving(false);
+      Alert.alert('Error', 'No se pudo validar el entrenamiento de hoy.', [
+        { text: 'OK' },
+      ]);
       return;
+    }
+
+    const existingWorkoutIds =
+      existingWorkouts?.map((workout) => workout.id).filter(Boolean) ?? [];
+    const replacedWorkoutCount = existingWorkoutIds.length;
+
+    if (replacedWorkoutCount > 0) {
+      const { error: deleteExistingWorkoutsError } = await supabase
+        .from('entrenamientos_realizados')
+        .delete()
+        .eq('user_id', user!.id)
+        .eq('rutina_id', id)
+        .eq('fecha', today);
+
+      if (deleteExistingWorkoutsError) {
+        console.error(
+          'No se pudieron borrar los entrenamientos existentes de hoy:',
+          deleteExistingWorkoutsError
+        );
+        setSaving(false);
+        Alert.alert(
+          'Error',
+          'No se pudo reemplazar el entrenamiento de hoy.',
+          [{ text: 'OK' }]
+        );
+        return;
+      }
     }
 
     const { data: workout, error: workoutError } = await supabase
@@ -364,12 +395,15 @@ export default function RutinaDetailScreen() {
       .single();
 
     if (workoutError || !workout) {
+      console.error('No se pudo guardar el entrenamiento:', workoutError);
       setSaving(false);
       Alert.alert('Error', 'No se pudo guardar el entrenamiento.', [
         { text: 'OK' },
       ]);
       return;
     }
+
+    const workoutId = workout.id;
 
     const completedExerciseEntries = ejercicios
       .filter((ejercicio) => completedExercises.has(ejercicio.id))
@@ -380,7 +414,7 @@ export default function RutinaDetailScreen() {
           .filter((peso): peso is number => peso !== null);
 
         return {
-          entrenamiento_id: workout.id,
+          entrenamiento_id: workoutId,
           ejercicio_id: ejercicio.id,
           peso_kg:
             pesosRegistrados.length > 0 ? Math.max(...pesosRegistrados) : null,
@@ -388,28 +422,62 @@ export default function RutinaDetailScreen() {
         };
       });
 
-    const { error: detailError } = await supabase
+    if (completedExerciseEntries.length === 0) {
+      console.error(
+        'Se intentó guardar un entrenamiento sin detalles de ejercicios.',
+        {
+          rutinaId: id,
+          completedExercises: Array.from(completedExercises),
+        }
+      );
+      await supabase.from('entrenamientos_realizados').delete().eq('id', workoutId);
+      setSaving(false);
+      Alert.alert(
+        'Error',
+        'No se encontraron ejercicios completos para guardar en el historial.',
+        [{ text: 'OK' }]
+      );
+      return;
+    }
+
+    const { data: savedExerciseEntries, error: detailError } = await supabase
       .from('ejercicios_realizados')
-      .insert(completedExerciseEntries);
+      .insert(completedExerciseEntries)
+      .select('id, ejercicio_id, peso_kg, series_realizadas');
 
     setSaving(false);
 
-    if (detailError) {
-      await supabase
-        .from('entrenamientos_realizados')
-        .delete()
-        .eq('id', workout.id);
+    if (
+      detailError ||
+      !savedExerciseEntries ||
+      savedExerciseEntries.length !== completedExerciseEntries.length
+    ) {
+      console.error(
+        'No se pudieron guardar correctamente los detalles del entrenamiento:',
+        {
+          detailError,
+          expectedEntries: completedExerciseEntries.length,
+          savedEntries: savedExerciseEntries?.length ?? 0,
+        }
+      );
+      await supabase.from('entrenamientos_realizados').delete().eq('id', workoutId);
       Alert.alert(
         'Error',
-        'No se pudieron guardar las series y los pesos del entrenamiento.',
+        detailError?.message
+          ? `No se pudieron guardar las series y los pesos del entrenamiento.\n\nDetalle: ${detailError.message}`
+          : 'No se pudieron guardar las series y los pesos del entrenamiento.',
         [{ text: 'OK' }]
       );
       return;
     }
 
     Alert.alert(
-      'Entrenamiento registrado',
-      'Tu entrenamiento, las series, las repeticiones y los pesos quedaron guardados.',
+      replacedWorkoutCount > 0
+        ? 'Entrenamiento actualizado'
+        : 'Entrenamiento registrado',
+      replacedWorkoutCount > 0
+        ? 'Se borró el registro anterior de hoy y se guardó el nuevo entrenamiento con sus series y pesos.'
+        : 'Tu entrenamiento, las series, las repeticiones y los pesos quedaron guardados.',
       [
         {
           text: 'OK',
