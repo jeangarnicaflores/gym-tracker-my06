@@ -617,6 +617,22 @@ export default function HomeScreen() {
     orden: number;
   };
 
+  type ExistingEjercicio = {
+    id: string;
+    rutina_id: string;
+    nombre: string;
+    orden: number;
+  };
+
+  type ExercisePayload = {
+    rutina_id: string;
+    nombre: string;
+    imagen_url: string;
+    series: number;
+    reps: string;
+    orden: number;
+  };
+
   const hasUnexpectedExerciseState = (
     currentExercises: { nombre: string }[],
     expectedExercises: readonly SeedEjercicio[]
@@ -624,15 +640,20 @@ export default function HomeScreen() {
     const currentNames = currentExercises.map((ejercicio) => ejercicio.nombre);
     const expectedNames = expectedExercises.map((ejercicio) => ejercicio.nombre);
 
-    if (currentNames.length !== expectedNames.length) {
+    if (expectedNames.some((nombre) => !currentNames.includes(nombre))) {
       return true;
     }
 
-    if (new Set(currentNames).size !== currentNames.length) {
+    if (
+      expectedNames.some(
+        (nombre) =>
+          currentNames.filter((currentName) => currentName === nombre).length > 1
+      )
+    ) {
       return true;
     }
 
-    return expectedNames.some((nombre) => !currentNames.includes(nombre));
+    return false;
   };
 
   const upsertRutinasAndEjercicios = async (
@@ -661,23 +682,99 @@ export default function HomeScreen() {
     );
 
     const rutinaIds = rutinasUpserted.map((rutina) => rutina.id);
-    if (rutinaIds.length > 0) {
-      await supabase.from('ejercicios').delete().in('rutina_id', rutinaIds);
+    const { data: currentExerciseRows, error: currentExercisesError } =
+      rutinaIds.length > 0
+        ? await supabase
+            .from('ejercicios')
+            .select('id, rutina_id, nombre, orden')
+            .in('rutina_id', rutinaIds)
+        : { data: [], error: null };
+
+    if (currentExercisesError) {
+      return false;
     }
 
-    const ejerciciosToInsert = ejerciciosSeed
-      .map((ejercicio) => ({
-        rutina_id: rutinaIdByNombre.get(ejercicio.rutina) ?? '',
-        nombre: ejercicio.nombre,
-        imagen_url: ejercicio.imagen_url,
-        series: ejercicio.series,
-        reps: ejercicio.reps,
-        orden: ejercicio.orden,
-      }))
-      .filter((ejercicio) => ejercicio.rutina_id);
+    const currentExercises =
+      (currentExerciseRows as ExistingEjercicio[] | null) ?? [];
+    const usedExerciseIds = new Set<string>();
+    const exercisesToInsert: ExercisePayload[] = [];
+    const updateResults = await Promise.all(
+      ejerciciosSeed.map(async (ejercicio) => {
+        const rutinaId = rutinaIdByNombre.get(ejercicio.rutina);
 
-    if (ejerciciosToInsert.length > 0) {
-      await supabase.from('ejercicios').insert(ejerciciosToInsert);
+        if (!rutinaId) {
+          return { error: null };
+        }
+
+        const existingExercise = currentExercises.find(
+          (currentExercise) =>
+            currentExercise.rutina_id === rutinaId &&
+            !usedExerciseIds.has(currentExercise.id) &&
+            (currentExercise.orden === ejercicio.orden ||
+              currentExercise.nombre === ejercicio.nombre)
+        );
+
+        const exercisePayload = {
+          rutina_id: rutinaId,
+          nombre: ejercicio.nombre,
+          imagen_url: ejercicio.imagen_url,
+          series: ejercicio.series,
+          reps: ejercicio.reps,
+          orden: ejercicio.orden,
+        };
+
+        if (!existingExercise) {
+          exercisesToInsert.push(exercisePayload);
+          return { error: null };
+        }
+
+        usedExerciseIds.add(existingExercise.id);
+
+        return supabase
+          .from('ejercicios')
+          .update(exercisePayload)
+          .eq('id', existingExercise.id);
+      })
+    );
+
+    if (updateResults.some((result) => result.error)) {
+      return false;
+    }
+
+    if (exercisesToInsert.length > 0) {
+      const { error: insertExercisesError } = await supabase
+        .from('ejercicios')
+        .insert(exercisesToInsert);
+
+      if (insertExercisesError) {
+        return false;
+      }
+    }
+
+    const staleExerciseIds = currentExercises
+      .filter((currentExercise) => !usedExerciseIds.has(currentExercise.id))
+      .map((currentExercise) => currentExercise.id);
+
+    if (staleExerciseIds.length > 0) {
+      const { data: referencedExerciseRows, error: referencedExercisesError } =
+        await supabase
+          .from('ejercicios_realizados')
+          .select('ejercicio_id')
+          .in('ejercicio_id', staleExerciseIds);
+
+      if (!referencedExercisesError) {
+        const referencedExerciseIds = new Set(
+          ((referencedExerciseRows as { ejercicio_id: string }[] | null) ?? [])
+            .map((exercise) => exercise.ejercicio_id)
+        );
+        const deletableExerciseIds = staleExerciseIds.filter(
+          (exerciseId) => !referencedExerciseIds.has(exerciseId)
+        );
+
+        if (deletableExerciseIds.length > 0) {
+          await supabase.from('ejercicios').delete().in('id', deletableExerciseIds);
+        }
+      }
     }
 
     return true;
@@ -738,17 +835,10 @@ export default function HomeScreen() {
           currentExercises ?? [],
           CUSTOM_EJERCICIOS_usuario1
         );
-        const hasRemovedExercises =
-          exerciseNames.has('Crunch abdominal en máquina') ||
-          exerciseNames.has('Elevaciones laterales en máquina') ||
-          exerciseNames.has('Press de hombros en máquina') ||
-          exerciseNames.has('Remo al menton en polea');
-
         if (
           data.length !== CUSTOM_RUTINAS_usuario1.length ||
           routineC?.descripcion !== 'Dia C - Piernas' ||
           hasDuplicatedOrUnexpectedExercises ||
-          hasRemovedExercises ||
           !exerciseNames.has('Press superior con barra') ||
           !exerciseNames.has('Crunch en polea alta de pie') ||
           !exerciseNames.has('Elevación de Talones Sentado en Máquina') ||

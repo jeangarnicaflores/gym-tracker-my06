@@ -148,21 +148,54 @@ export default function SeguimientoScreen() {
         ejercicios_realizados: exerciseLogsByWorkoutId[workout.id] ?? [],
       })
     );
+    const visibleWorkouts = Array.from(
+      workouts
+        .reduce((workoutsByRoutineDate, workout) => {
+          const workoutKey = `${workout.fecha}:${workout.rutina_id}`;
+          const currentWorkout = workoutsByRoutineDate.get(workoutKey);
+          const currentExerciseCount =
+            currentWorkout?.ejercicios_realizados.length ?? -1;
+          const workoutExerciseCount = workout.ejercicios_realizados.length;
+          const currentCreatedAt = currentWorkout
+            ? new Date(currentWorkout.created_at).getTime()
+            : 0;
+          const workoutCreatedAt = new Date(workout.created_at).getTime();
 
-    setEntrenamientos(workouts);
+          if (
+            !currentWorkout ||
+            workoutExerciseCount > currentExerciseCount ||
+            (workoutExerciseCount === currentExerciseCount &&
+              workoutCreatedAt > currentCreatedAt)
+          ) {
+            workoutsByRoutineDate.set(workoutKey, workout);
+          }
+
+          return workoutsByRoutineDate;
+        }, new Map<string, EntrenamientoConRutina>())
+        .values()
+    ).sort(
+      (a, b) =>
+        a.fecha.localeCompare(b.fecha) ||
+        new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
+    );
+
+    setEntrenamientos(visibleWorkouts);
     setExpandedExerciseKeys((current) =>
       Object.fromEntries(
         Object.entries(current).filter(([key]) =>
-          workouts.some((workout) => key.startsWith(`${workout.id}:`))
+          visibleWorkouts.some((workout) => key.startsWith(`${workout.id}:`))
         )
       )
     );
     setExpandedWorkoutId((current) => {
-      if (current && workouts.some((workout) => workout.id === current)) {
+      if (
+        current &&
+        visibleWorkouts.some((workout) => workout.id === current)
+      ) {
         return current;
       }
 
-      return workouts[workouts.length - 1]?.id ?? null;
+      return visibleWorkouts[visibleWorkouts.length - 1]?.id ?? null;
     });
     setLoading(false);
   };

@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "Tracker-Myss",
-    "slug": "bolt-expo-nativewind",
+    "slug": "gym-tracker-my06",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/gymtracker-logo-mayisus.png",
@@ -29,11 +29,7 @@
       "typedRoutes": true
     },
     "extra": {
-      "router": {},
-      "eas": {
-        "projectId": "0cb4d13e-a6fc-4f96-85d3-f696be1e1e99"
-      }
-    },
-    "owner": "mayisus6"
+      "router": {}
+    }
   }
 }

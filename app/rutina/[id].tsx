@@ -339,10 +339,11 @@ export default function RutinaDetailScreen() {
       error: existingWorkoutsError,
     } = await supabase
       .from('entrenamientos_realizados')
-      .select('id')
+      .select('id, created_at')
       .eq('user_id', user!.id)
       .eq('rutina_id', id)
-      .eq('fecha', today);
+      .eq('fecha', today)
+      .order('created_at', { ascending: false });
 
     if (existingWorkoutsError) {
       console.error(
@@ -359,51 +360,86 @@ export default function RutinaDetailScreen() {
     const existingWorkoutIds =
       existingWorkouts?.map((workout) => workout.id).filter(Boolean) ?? [];
     const replacedWorkoutCount = existingWorkoutIds.length;
+    let workoutId = existingWorkoutIds[0] ?? null;
+    const createdWorkout = !workoutId;
 
-    if (replacedWorkoutCount > 0) {
-      const { error: deleteExistingWorkoutsError } = await supabase
+    if (workoutId) {
+      const duplicateWorkoutIds = existingWorkoutIds.filter(
+        (existingWorkoutId) => existingWorkoutId !== workoutId
+      );
+
+      const { error: updateWorkoutError } = await supabase
         .from('entrenamientos_realizados')
-        .delete()
-        .eq('user_id', user!.id)
-        .eq('rutina_id', id)
-        .eq('fecha', today);
+        .update({ completado: true })
+        .eq('id', workoutId)
+        .eq('user_id', user!.id);
 
-      if (deleteExistingWorkoutsError) {
-        console.error(
-          'No se pudieron borrar los entrenamientos existentes de hoy:',
-          deleteExistingWorkoutsError
-        );
+      if (updateWorkoutError) {
+        console.error('No se pudo actualizar el entrenamiento:', updateWorkoutError);
         setSaving(false);
-        Alert.alert(
-          'Error',
-          'No se pudo reemplazar el entrenamiento de hoy.',
-          [{ text: 'OK' }]
-        );
+        Alert.alert('Error', 'No se pudo actualizar el entrenamiento de hoy.', [
+          { text: 'OK' },
+        ]);
         return;
       }
+
+      if (duplicateWorkoutIds.length > 0) {
+        const { error: deleteDuplicateDetailsError } = await supabase
+          .from('ejercicios_realizados')
+          .delete()
+          .in('entrenamiento_id', duplicateWorkoutIds);
+
+        if (deleteDuplicateDetailsError) {
+          console.error(
+            'No se pudieron limpiar los detalles duplicados:',
+            deleteDuplicateDetailsError
+          );
+        }
+
+        const { error: deleteDuplicateWorkoutsError } = await supabase
+          .from('entrenamientos_realizados')
+          .delete()
+          .eq('user_id', user!.id)
+          .in('id', duplicateWorkoutIds);
+
+        if (deleteDuplicateWorkoutsError) {
+          console.error(
+            'No se pudieron limpiar los entrenamientos duplicados:',
+            deleteDuplicateWorkoutsError
+          );
+        }
+      }
+    } else {
+      const { data: workout, error: workoutError } = await supabase
+        .from('entrenamientos_realizados')
+        .insert({
+          user_id: user!.id,
+          rutina_id: id as string,
+          fecha: today,
+          completado: true,
+        })
+        .select()
+        .single();
+
+      if (workoutError || !workout) {
+        console.error('No se pudo guardar el entrenamiento:', workoutError);
+        setSaving(false);
+        Alert.alert('Error', 'No se pudo guardar el entrenamiento.', [
+          { text: 'OK' },
+        ]);
+        return;
+      }
+
+      workoutId = workout.id;
     }
 
-    const { data: workout, error: workoutError } = await supabase
-      .from('entrenamientos_realizados')
-      .insert({
-        user_id: user!.id,
-        rutina_id: id as string,
-        fecha: today,
-        completado: true,
-      })
-      .select()
-      .single();
-
-    if (workoutError || !workout) {
-      console.error('No se pudo guardar el entrenamiento:', workoutError);
+    if (!workoutId) {
       setSaving(false);
-      Alert.alert('Error', 'No se pudo guardar el entrenamiento.', [
+      Alert.alert('Error', 'No se pudo preparar el historial del entrenamiento.', [
         { text: 'OK' },
       ]);
       return;
     }
-
-    const workoutId = workout.id;
 
     const completedExerciseEntries = ejercicios
       .filter((ejercicio) => completedExercises.has(ejercicio.id))
@@ -430,7 +466,9 @@ export default function RutinaDetailScreen() {
           completedExercises: Array.from(completedExercises),
         }
       );
-      await supabase.from('entrenamientos_realizados').delete().eq('id', workoutId);
+      if (createdWorkout) {
+        await supabase.from('entrenamientos_realizados').delete().eq('id', workoutId);
+      }
       setSaving(false);
       Alert.alert(
         'Error',
@@ -442,7 +480,9 @@ export default function RutinaDetailScreen() {
 
     const { data: savedExerciseEntries, error: detailError } = await supabase
       .from('ejercicios_realizados')
-      .insert(completedExerciseEntries)
+      .upsert(completedExerciseEntries, {
+        onConflict: 'entrenamiento_id,ejercicio_id',
+      })
       .select('id, ejercicio_id, peso_kg, series_realizadas');
 
     setSaving(false);
@@ -460,7 +500,9 @@ export default function RutinaDetailScreen() {
           savedEntries: savedExerciseEntries?.length ?? 0,
         }
       );
-      await supabase.from('entrenamientos_realizados').delete().eq('id', workoutId);
+      if (createdWorkout) {
+        await supabase.from('entrenamientos_realizados').delete().eq('id', workoutId);
+      }
       Alert.alert(
         'Error',
         detailError?.message
@@ -476,7 +518,7 @@ export default function RutinaDetailScreen() {
         ? 'Entrenamiento actualizado'
         : 'Entrenamiento registrado',
       replacedWorkoutCount > 0
-        ? 'Se borró el registro anterior de hoy y se guardó el nuevo entrenamiento con sus series y pesos.'
+        ? 'Se actualizó el entrenamiento de hoy con sus series y pesos.'
         : 'Tu entrenamiento, las series, las repeticiones y los pesos quedaron guardados.',
       [
         {
