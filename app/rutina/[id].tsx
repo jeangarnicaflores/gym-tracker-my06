@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -20,12 +20,17 @@ import { useAuth } from '@/context/AuthContext';
 import { Rutina, Ejercicio } from '@/types/database.types';
 import {
   createExerciseLogDraft,
-  ExerciseLogDraft,
   resizeExerciseLogDraft,
   sanitizeWeightInput,
   serializeSeriesDraft,
 } from '@/lib/workoutTracking';
 import { getChileDateString } from '@/lib/chileDate';
+import { getRoutineColor } from '@/lib/routines';
+import { CoachEntryButton } from '@/components/CoachEntryButton';
+import { TimerEntryButton } from '@/components/TimerEntryButton';
+import { ExerciseDetailModal } from '@/components/ExerciseVisuals';
+import { findCatalogExerciseByName } from '@/lib/exerciseCatalog';
+import { useActiveWorkout } from '@/context/ActiveWorkoutContext';
 import {
   ArrowLeft,
   Check,
@@ -33,6 +38,7 @@ import {
   ChevronUp,
   Minus,
   Plus,
+  Dumbbell,
 } from 'lucide-react-native';
 
 const LOCAL_EXERCISE_IMAGES: Record<string, ImageSourcePropType> = {
@@ -189,72 +195,205 @@ const dedupeExercises = (items: Ejercicio[]) => {
 
 export default function RutinaDetailScreen() {
   const { id } = useLocalSearchParams();
+  const routineId = Array.isArray(id) ? id[0] : id;
   const router = useRouter();
   const { user } = useAuth();
+  const {
+    activeDraft,
+    hydrating: draftHydrating,
+    startOrResumeRoutine,
+    updateActiveDraft,
+    prepareActiveSubmission,
+    completeActiveSubmission,
+    releaseActiveSubmission,
+  } = useActiveWorkout();
   const [rutina, setRutina] = useState<Rutina | null>(null);
   const [ejercicios, setEjercicios] = useState<Ejercicio[]>([]);
-  const [exerciseLogs, setExerciseLogs] = useState<
-    Record<string, ExerciseLogDraft>
-  >({});
-  const [expandedExerciseId, setExpandedExerciseId] = useState<string | null>(
-    null
-  );
-  const [completedExercises, setCompletedExercises] = useState<Set<string>>(
-    new Set()
-  );
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [detailExercise, setDetailExercise] = useState<Ejercicio | null>(null);
+  const submittingRef = useRef(false);
+  const pendingRedirectRef = useRef<string | null>(null);
+  const pendingDraftForAnotherRoutine = Boolean(
+    activeDraft?.status === 'submission_pending' &&
+      activeDraft.routineId !== routineId
+  );
 
   useEffect(() => {
-    if (user && id) {
-      loadRutinaData();
+    if (
+      !user?.id ||
+      !routineId ||
+      !pendingDraftForAnotherRoutine ||
+      !activeDraft
+    ) {
+      if (!pendingDraftForAnotherRoutine) {
+        pendingRedirectRef.current = null;
+      }
+      return;
     }
-  }, [id, user]);
 
-  const loadRutinaData = async () => {
-    const { data: rutinaData } = await supabase
-      .from('rutinas')
-      .select('*')
-      .eq('id', id)
-      .eq('user_id', user!.id)
-      .single();
-
-    const { data: ejerciciosData } = await supabase
-      .from('ejercicios')
-      .select('*')
-      .eq('rutina_id', id)
-      .order('orden', { ascending: true });
-
-    if (rutinaData) setRutina(rutinaData);
-    if (ejerciciosData) {
-      const uniqueExercises = dedupeExercises(ejerciciosData);
-      setEjercicios(uniqueExercises);
-      setExerciseLogs(
-        Object.fromEntries(
-          uniqueExercises.map((ejercicio) => [
-            ejercicio.id,
-            createExerciseLogDraft(ejercicio.series),
-          ])
-        )
+    if (pendingRedirectRef.current !== activeDraft.clientRequestId) {
+      pendingRedirectRef.current = activeDraft.clientRequestId;
+      Alert.alert(
+        'Finalización pendiente',
+        'Primero confirma o reintenta la rutina que ya estaba finalizando.',
+        [{ text: 'Entendido' }]
       );
     }
-    setLoading(false);
-  };
+
+    router.replace(`/rutina/${activeDraft.routineId}`);
+  }, [
+    activeDraft,
+    pendingDraftForAnotherRoutine,
+    router,
+    routineId,
+    user?.id,
+  ]);
+
+  useEffect(() => {
+    if (
+      !user?.id ||
+      !routineId ||
+      draftHydrating ||
+      pendingDraftForAnotherRoutine
+    ) {
+      return;
+    }
+
+    let cancelled = false;
+    setLoading(true);
+
+    void (async () => {
+      const [routineResult, exercisesResult] = await Promise.all([
+        supabase
+          .from('rutinas')
+          .select('*')
+          .eq('id', routineId)
+          .eq('user_id', user.id)
+          .single(),
+        supabase
+          .from('ejercicios')
+          .select('*')
+          .eq('rutina_id', routineId)
+          .order('orden', { ascending: true }),
+      ]);
+
+      if (cancelled) {
+        return;
+      }
+
+      if (
+        routineResult.error ||
+        !routineResult.data ||
+        routineResult.data.archived_at != null
+      ) {
+        console.error('No se pudo cargar la rutina:', routineResult.error);
+        setRutina(null);
+        setEjercicios([]);
+        setLoading(false);
+        return;
+      }
+
+      if (exercisesResult.error) {
+        console.error(
+          'No se pudieron cargar los ejercicios:',
+          exercisesResult.error
+        );
+        setRutina(routineResult.data);
+        setEjercicios([]);
+        setLoading(false);
+        return;
+      }
+
+      // `archived_at` todavía no existe en instalaciones antiguas. Seleccionar
+      // todas las columnas funciona en ambos esquemas y, cuando la migración ya
+      // está aplicada, filtramos los ejercicios archivados en el cliente.
+      const activeExercises = (exercisesResult.data ?? []).filter(
+        (exercise) => exercise.archived_at == null
+      );
+      const uniqueExercises = dedupeExercises(activeExercises);
+      const resumedDraft = startOrResumeRoutine({
+        userId: user.id,
+        routineId,
+        workoutDate: getChileDateString(),
+        exercises: uniqueExercises.map((ejercicio) => ({
+          id: ejercicio.id,
+          initialSeriesCount: ejercicio.series,
+        })),
+      });
+
+      if (!resumedDraft) {
+        setRutina(routineResult.data);
+        setEjercicios(uniqueExercises);
+        setLoading(false);
+        return;
+      }
+
+      setRutina(routineResult.data);
+      setEjercicios(uniqueExercises);
+      setLoading(false);
+    })().catch((error) => {
+      if (!cancelled) {
+        console.error('Error inesperado al cargar la rutina:', error);
+        setLoading(false);
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    draftHydrating,
+    pendingDraftForAnotherRoutine,
+    routineId,
+    startOrResumeRoutine,
+    user?.id,
+  ]);
+
+  const currentDraft =
+    activeDraft &&
+    activeDraft.userId === user?.id &&
+    activeDraft.routineId === routineId
+      ? activeDraft
+      : null;
+  const exerciseLogs = currentDraft?.exerciseLogs ?? {};
+  const expandedExerciseId = currentDraft?.expandedExerciseId ?? null;
+  const completedExercises = new Set(
+    currentDraft?.completedExerciseIds ?? []
+  );
+  const draftReadOnly = !currentDraft || currentDraft.status !== 'editing';
 
   const toggleExercise = (ejercicioId: string) => {
-    const newCompleted = new Set(completedExercises);
-    if (newCompleted.has(ejercicioId)) {
-      newCompleted.delete(ejercicioId);
-    } else {
-      newCompleted.add(ejercicioId);
+    if (!currentDraft || saving || currentDraft.status !== 'editing') {
+      return;
     }
-    setCompletedExercises(newCompleted);
+
+    updateActiveDraft(currentDraft.clientRequestId, (draft) => {
+      const nextCompleted = new Set(draft.completedExerciseIds);
+
+      if (nextCompleted.has(ejercicioId)) {
+        nextCompleted.delete(ejercicioId);
+      } else {
+        nextCompleted.add(ejercicioId);
+      }
+
+      return {
+        ...draft,
+        completedExerciseIds: Array.from(nextCompleted),
+      };
+    });
   };
 
   const toggleExpandedExercise = (ejercicioId: string) => {
-    setExpandedExerciseId((current) =>
-      current === ejercicioId ? null : ejercicioId
-    );
+    if (!currentDraft || saving || currentDraft.status !== 'editing') {
+      return;
+    }
+
+    updateActiveDraft(currentDraft.clientRequestId, (draft) => ({
+      ...draft,
+      expandedExerciseId:
+        draft.expandedExerciseId === ejercicioId ? null : ejercicioId,
+    }));
   };
 
   const getExerciseLog = (ejercicio: Ejercicio) => {
@@ -262,16 +401,24 @@ export default function RutinaDetailScreen() {
   };
 
   const handleSeriesCountChange = (ejercicio: Ejercicio, delta: number) => {
-    setExerciseLogs((current) => {
-      const currentDraft =
-        current[ejercicio.id] ?? createExerciseLogDraft(ejercicio.series);
+    if (!currentDraft || saving || currentDraft.status !== 'editing') {
+      return;
+    }
+
+    updateActiveDraft(currentDraft.clientRequestId, (draft) => {
+      const currentLog =
+        draft.exerciseLogs[ejercicio.id] ??
+        createExerciseLogDraft(ejercicio.series);
 
       return {
-        ...current,
-        [ejercicio.id]: resizeExerciseLogDraft(
-          currentDraft,
-          currentDraft.seriesCount + delta
-        ),
+        ...draft,
+        exerciseLogs: {
+          ...draft.exerciseLogs,
+          [ejercicio.id]: resizeExerciseLogDraft(
+            currentLog,
+            currentLog.seriesCount + delta
+          ),
+        },
       };
     });
   };
@@ -282,31 +429,39 @@ export default function RutinaDetailScreen() {
     field: 'reps' | 'peso',
     value: string
   ) => {
-    setExerciseLogs((current) => {
-      const currentDraft =
-        current[ejercicio.id] ?? createExerciseLogDraft(ejercicio.series);
+    if (!currentDraft || saving || currentDraft.status !== 'editing') {
+      return;
+    }
+
+    updateActiveDraft(currentDraft.clientRequestId, (draft) => {
+      const currentLog =
+        draft.exerciseLogs[ejercicio.id] ??
+        createExerciseLogDraft(ejercicio.series);
 
       return {
-        ...current,
-        [ejercicio.id]: {
-          ...currentDraft,
-          sets: currentDraft.sets.map((set, index) => {
-            if (index !== setIndex) {
-              return set;
-            }
+        ...draft,
+        exerciseLogs: {
+          ...draft.exerciseLogs,
+          [ejercicio.id]: {
+            ...currentLog,
+            sets: currentLog.sets.map((set, index) => {
+              if (index !== setIndex) {
+                return set;
+              }
 
-            if (field === 'peso') {
+              if (field === 'peso') {
+                return {
+                  ...set,
+                  peso: sanitizeWeightInput(value),
+                };
+              }
+
               return {
                 ...set,
-                peso: sanitizeWeightInput(value),
+                reps: value.slice(0, 20),
               };
-            }
-
-            return {
-              ...set,
-              reps: value.slice(0, 20),
-            };
-          }),
+            }),
+          },
         },
       };
     });
@@ -321,7 +476,20 @@ export default function RutinaDetailScreen() {
   };
 
   const handleFinishWorkout = async () => {
-    if (completedExercises.size === 0) {
+    if (
+      !currentDraft ||
+      !routineId ||
+      saving ||
+      submittingRef.current ||
+      currentDraft.status === 'submitted'
+    ) {
+      return;
+    }
+
+    if (
+      currentDraft.status === 'editing' &&
+      completedExercises.size === 0
+    ) {
       Alert.alert(
         'Sin ejercicios',
         'Marca al menos un ejercicio como completado antes de finalizar.',
@@ -330,146 +498,36 @@ export default function RutinaDetailScreen() {
       return;
     }
 
-    setSaving(true);
-
-    const today = getChileDateString();
-
-    const {
-      data: existingWorkouts,
-      error: existingWorkoutsError,
-    } = await supabase
-      .from('entrenamientos_realizados')
-      .select('id, created_at')
-      .eq('user_id', user!.id)
-      .eq('rutina_id', id)
-      .eq('fecha', today)
-      .order('created_at', { ascending: false });
-
-    if (existingWorkoutsError) {
-      console.error(
-        'No se pudo comprobar si ya existían entrenamientos hoy:',
-        existingWorkoutsError
-      );
-      setSaving(false);
-      Alert.alert('Error', 'No se pudo validar el entrenamiento de hoy.', [
-        { text: 'OK' },
-      ]);
-      return;
-    }
-
-    const existingWorkoutIds =
-      existingWorkouts?.map((workout) => workout.id).filter(Boolean) ?? [];
-    const replacedWorkoutCount = existingWorkoutIds.length;
-    let workoutId = existingWorkoutIds[0] ?? null;
-    const createdWorkout = !workoutId;
-
-    if (workoutId) {
-      const duplicateWorkoutIds = existingWorkoutIds.filter(
-        (existingWorkoutId) => existingWorkoutId !== workoutId
-      );
-
-      const { error: updateWorkoutError } = await supabase
-        .from('entrenamientos_realizados')
-        .update({ completado: true })
-        .eq('id', workoutId)
-        .eq('user_id', user!.id);
-
-      if (updateWorkoutError) {
-        console.error('No se pudo actualizar el entrenamiento:', updateWorkoutError);
-        setSaving(false);
-        Alert.alert('Error', 'No se pudo actualizar el entrenamiento de hoy.', [
-          { text: 'OK' },
-        ]);
-        return;
-      }
-
-      if (duplicateWorkoutIds.length > 0) {
-        const { error: deleteDuplicateDetailsError } = await supabase
-          .from('ejercicios_realizados')
-          .delete()
-          .in('entrenamiento_id', duplicateWorkoutIds);
-
-        if (deleteDuplicateDetailsError) {
-          console.error(
-            'No se pudieron limpiar los detalles duplicados:',
-            deleteDuplicateDetailsError
+    const completedExerciseEntries =
+      currentDraft.pendingSubmission?.exercises ??
+      ejercicios
+        .filter((ejercicio) => completedExercises.has(ejercicio.id))
+        .map((ejercicio) => {
+          const seriesRealizadas = serializeSeriesDraft(
+            getExerciseLog(ejercicio)
           );
-        }
+          const pesosRegistrados = seriesRealizadas
+            .map((serie) => serie.peso_kg)
+            .filter((peso): peso is number => peso !== null);
 
-        const { error: deleteDuplicateWorkoutsError } = await supabase
-          .from('entrenamientos_realizados')
-          .delete()
-          .eq('user_id', user!.id)
-          .in('id', duplicateWorkoutIds);
-
-        if (deleteDuplicateWorkoutsError) {
-          console.error(
-            'No se pudieron limpiar los entrenamientos duplicados:',
-            deleteDuplicateWorkoutsError
-          );
-        }
-      }
-    } else {
-      const { data: workout, error: workoutError } = await supabase
-        .from('entrenamientos_realizados')
-        .insert({
-          user_id: user!.id,
-          rutina_id: id as string,
-          fecha: today,
-          completado: true,
-        })
-        .select()
-        .single();
-
-      if (workoutError || !workout) {
-        console.error('No se pudo guardar el entrenamiento:', workoutError);
-        setSaving(false);
-        Alert.alert('Error', 'No se pudo guardar el entrenamiento.', [
-          { text: 'OK' },
-        ]);
-        return;
-      }
-
-      workoutId = workout.id;
-    }
-
-    if (!workoutId) {
-      setSaving(false);
-      Alert.alert('Error', 'No se pudo preparar el historial del entrenamiento.', [
-        { text: 'OK' },
-      ]);
-      return;
-    }
-
-    const completedExerciseEntries = ejercicios
-      .filter((ejercicio) => completedExercises.has(ejercicio.id))
-      .map((ejercicio) => {
-        const seriesRealizadas = serializeSeriesDraft(getExerciseLog(ejercicio));
-        const pesosRegistrados = seriesRealizadas
-          .map((serie) => serie.peso_kg)
-          .filter((peso): peso is number => peso !== null);
-
-        return {
-          entrenamiento_id: workoutId,
-          ejercicio_id: ejercicio.id,
-          peso_kg:
-            pesosRegistrados.length > 0 ? Math.max(...pesosRegistrados) : null,
-          series_realizadas: seriesRealizadas,
-        };
-      });
+          return {
+            ejercicio_id: ejercicio.id,
+            peso_kg:
+              pesosRegistrados.length > 0
+                ? Math.max(...pesosRegistrados)
+                : null,
+            series_realizadas: seriesRealizadas,
+          };
+        });
 
     if (completedExerciseEntries.length === 0) {
       console.error(
         'Se intentó guardar un entrenamiento sin detalles de ejercicios.',
         {
-          rutinaId: id,
+          rutinaId: routineId,
           completedExercises: Array.from(completedExercises),
         }
       );
-      if (createdWorkout) {
-        await supabase.from('entrenamientos_realizados').delete().eq('id', workoutId);
-      }
-      setSaving(false);
       Alert.alert(
         'Error',
         'No se encontraron ejercicios completos para guardar en el historial.',
@@ -478,69 +536,148 @@ export default function RutinaDetailScreen() {
       return;
     }
 
-    const { data: savedExerciseEntries, error: detailError } = await supabase
-      .from('ejercicios_realizados')
-      .upsert(completedExerciseEntries, {
-        onConflict: 'entrenamiento_id,ejercicio_id',
-      })
-      .select('id, ejercicio_id, peso_kg, series_realizadas');
+    const hasOutOfRangeWeight = completedExerciseEntries.some(
+      (exercise) =>
+        (exercise.peso_kg !== null && exercise.peso_kg > 9999.99) ||
+        exercise.series_realizadas.some(
+          (serie) => serie.peso_kg !== null && serie.peso_kg > 9999.99
+        )
+    );
 
-    setSaving(false);
-
-    if (
-      detailError ||
-      !savedExerciseEntries ||
-      savedExerciseEntries.length !== completedExerciseEntries.length
-    ) {
-      console.error(
-        'No se pudieron guardar correctamente los detalles del entrenamiento:',
-        {
-          detailError,
-          expectedEntries: completedExerciseEntries.length,
-          savedEntries: savedExerciseEntries?.length ?? 0,
-        }
-      );
-      if (createdWorkout) {
-        await supabase.from('entrenamientos_realizados').delete().eq('id', workoutId);
-      }
+    if (hasOutOfRangeWeight) {
       Alert.alert(
-        'Error',
-        detailError?.message
-          ? `No se pudieron guardar las series y los pesos del entrenamiento.\n\nDetalle: ${detailError.message}`
-          : 'No se pudieron guardar las series y los pesos del entrenamiento.',
+        'Peso fuera de rango',
+        'El peso máximo permitido por serie es 9999,99 kg. Corrige el valor antes de finalizar.',
         [{ text: 'OK' }]
       );
       return;
     }
 
-    Alert.alert(
-      replacedWorkoutCount > 0
-        ? 'Entrenamiento actualizado'
-        : 'Entrenamiento registrado',
-      replacedWorkoutCount > 0
-        ? 'Se actualizó el entrenamiento de hoy con sus series y pesos.'
-        : 'Tu entrenamiento, las series, las repeticiones y los pesos quedaron guardados.',
-      [
-        {
-          text: 'OK',
-          onPress: () => router.back(),
-        },
-      ]
-    );
-  };
+    submittingRef.current = true;
+    setSaving(true);
 
-  const getRutinaColor = (nombre: string) => {
-    switch (nombre) {
-      case 'A':
-        return '#3b82f6';
-      case 'B':
-        return '#10b981';
-      case 'C':
-        return '#f59e0b';
-      case 'D':
-        return '#8b5cf6';
-      default:
-        return '#6b7280';
+    try {
+      const submission = await prepareActiveSubmission(
+        currentDraft.clientRequestId,
+        completedExerciseEntries
+      );
+
+      if (!submission) {
+        Alert.alert(
+          'Borrador no guardado',
+          'No pudimos asegurar el progreso en el almacenamiento local. Tu sesión sigue en memoria; vuelve a intentar antes de salir.',
+          [{ text: 'OK' }]
+        );
+        return;
+      }
+
+      const submitExactPayload = () =>
+        supabase.rpc('registrar_entrenamiento', {
+          p_rutina_id: routineId,
+          p_fecha: submission.workoutDate,
+          p_client_request_id: submission.requestId,
+          p_ejercicios: submission.exercises,
+        });
+      const definitiveDatabaseRejections = new Set([
+        '22023',
+        '42501',
+        'P0001',
+      ]);
+      const isDefinitiveDatabaseRejection = (code?: string) =>
+        typeof code === 'string' &&
+        definitiveDatabaseRejections.has(code.toUpperCase());
+
+      let submissionResult = await submitExactPayload();
+      const backendFunctionMissing =
+        submissionResult.error?.code === 'PGRST202';
+
+      if (backendFunctionMissing) {
+        const released = await releaseActiveSubmission(submission.requestId);
+
+        Alert.alert(
+          'Servidor pendiente de actualizar',
+          released
+            ? 'Tu progreso sigue guardado en este dispositivo, pero el servidor todavía no tiene la actualización necesaria para registrar el entrenamiento.'
+            : 'Tu progreso sigue protegido. No pudimos desbloquear la edición todavía; vuelve a intentarlo.',
+          [{ text: 'OK' }]
+        );
+        return;
+      }
+
+      const firstAttemptWasAmbiguous =
+        !submissionResult.data &&
+        !isDefinitiveDatabaseRejection(submissionResult.error?.code);
+
+      if (firstAttemptWasAmbiguous) {
+        // Repetir exactamente la misma solicitud es la verificación segura:
+        // el índice único espera una transacción en curso y la RPC compara el
+        // fingerprint antes de devolver el UUID existente.
+        submissionResult = await submitExactPayload();
+      }
+
+      const workoutId = submissionResult.data;
+      const workoutError = submissionResult.error;
+      const resolvedWorkoutId = workoutId ? String(workoutId) : null;
+
+      if (!resolvedWorkoutId) {
+        console.error('No se pudo registrar el entrenamiento:', workoutError);
+
+        if (
+          !firstAttemptWasAmbiguous &&
+          workoutError &&
+          isDefinitiveDatabaseRejection(workoutError.code)
+        ) {
+          const released = await releaseActiveSubmission(
+            submission.requestId
+          );
+
+          Alert.alert(
+            'No se pudo guardar',
+            released
+              ? `El servidor rechazó el entrenamiento y puedes corregirlo antes de volver a intentar.\n\nDetalle: ${workoutError.message}`
+              : 'El servidor rechazó el entrenamiento, pero no pudimos desbloquear el borrador local todavía. Vuelve a intentar.',
+            [{ text: 'OK' }]
+          );
+          return;
+        }
+
+        Alert.alert(
+          'No se pudo confirmar',
+          workoutError?.message
+            ? `Tu progreso quedó protegido para reintentar exactamente el mismo envío.\n\nDetalle: ${workoutError.message}`
+            : 'Tu progreso quedó protegido. Pulsa nuevamente “Reintentar finalización” cuando tengas conexión.',
+          [{ text: 'OK' }]
+        );
+        return;
+      }
+
+      const localCleanupCompleted = await completeActiveSubmission(
+        submission.requestId,
+        resolvedWorkoutId
+      );
+
+      Alert.alert(
+        'Entrenamiento registrado',
+        localCleanupCompleted
+          ? 'Tu entrenamiento, las series, las repeticiones y los pesos quedaron guardados.'
+          : 'Tu entrenamiento quedó guardado. La limpieza local se reintentará automáticamente.',
+        [
+          {
+            text: 'OK',
+            onPress: () => router.back(),
+          },
+        ]
+      );
+    } catch (error) {
+      console.error('Error inesperado al registrar el entrenamiento:', error);
+      Alert.alert(
+        'No se pudo confirmar',
+        'Tu progreso quedó protegido para reintentar la finalización sin duplicar el entrenamiento.',
+        [{ text: 'OK' }]
+      );
+    } finally {
+      submittingRef.current = false;
+      setSaving(false);
     }
   };
 
@@ -560,14 +697,18 @@ export default function RutinaDetailScreen() {
     );
   }
 
-  const allCompleted = completedExercises.size === ejercicios.length;
+  const allCompleted =
+    ejercicios.length > 0 && completedExercises.size === ejercicios.length;
+  const canFinalize =
+    currentDraft?.status === 'submission_pending' ||
+    (currentDraft?.status === 'editing' && allCompleted);
 
   return (
     <SafeAreaView style={styles.container}>
       <View
         style={[
           styles.header,
-          { backgroundColor: getRutinaColor(rutina.nombre) },
+          { backgroundColor: getRoutineColor(rutina.nombre) },
         ]}
       >
         <TouchableOpacity
@@ -582,6 +723,10 @@ export default function RutinaDetailScreen() {
             {completedExercises.size} de {ejercicios.length} ejercicios
             completados
           </Text>
+        </View>
+        <View style={styles.headerActions}>
+          <TimerEntryButton tone="onColor" />
+          <CoachEntryButton tone="onColor" />
         </View>
       </View>
 
@@ -604,11 +749,25 @@ export default function RutinaDetailScreen() {
               ]}
             >
               <View style={styles.ejercicioTopRow}>
-              {imageSource ? (
-                <Image source={imageSource} style={styles.ejercicioImage} />
-              ) : (
-                <View style={styles.ejercicioImagePlaceholder} />
-              )}
+              <TouchableOpacity
+                onPress={() => setDetailExercise(ejercicio)}
+                activeOpacity={0.82}
+                accessibilityLabel={`Ver detalle de ${ejercicio.nombre}`}
+              >
+                {imageSource ? (
+                  <Image
+                    source={imageSource}
+                    style={styles.ejercicioImage}
+                    resizeMode="cover"
+                    resizeMethod="resize"
+                    fadeDuration={0}
+                  />
+                ) : (
+                  <View style={styles.ejercicioImagePlaceholder}>
+                    <Dumbbell size={23} color="#94a3b8" />
+                  </View>
+                )}
+              </TouchableOpacity>
 
               <View style={styles.ejercicioInfo}>
                 <Text
@@ -632,6 +791,7 @@ export default function RutinaDetailScreen() {
                 <TouchableOpacity
                   style={styles.expandButton}
                   onPress={() => toggleExpandedExercise(ejercicio.id)}
+                  disabled={saving || draftReadOnly}
                   activeOpacity={0.85}
                 >
                   <Text style={styles.expandButtonText}>
@@ -650,6 +810,7 @@ export default function RutinaDetailScreen() {
                     isCompleted && styles.checkboxCompleted,
                   ]}
                   onPress={() => toggleExercise(ejercicio.id)}
+                  disabled={saving || draftReadOnly}
                   activeOpacity={0.8}
                 >
                   {isCompleted && (
@@ -676,11 +837,13 @@ export default function RutinaDetailScreen() {
                       <TouchableOpacity
                         style={[
                           styles.seriesStepperButton,
-                          exerciseLog.seriesCount <= 1 &&
+                          (draftReadOnly || exerciseLog.seriesCount <= 1) &&
                             styles.seriesStepperButtonDisabled,
                         ]}
                         onPress={() => handleSeriesCountChange(ejercicio, -1)}
-                        disabled={exerciseLog.seriesCount <= 1}
+                        disabled={
+                          saving || draftReadOnly || exerciseLog.seriesCount <= 1
+                        }
                       >
                         <Minus size={16} color="#111827" strokeWidth={2.5} />
                       </TouchableOpacity>
@@ -692,11 +855,13 @@ export default function RutinaDetailScreen() {
                       <TouchableOpacity
                         style={[
                           styles.seriesStepperButton,
-                          exerciseLog.seriesCount >= 12 &&
+                          (draftReadOnly || exerciseLog.seriesCount >= 12) &&
                             styles.seriesStepperButtonDisabled,
                         ]}
                         onPress={() => handleSeriesCountChange(ejercicio, 1)}
-                        disabled={exerciseLog.seriesCount >= 12}
+                        disabled={
+                          saving || draftReadOnly || exerciseLog.seriesCount >= 12
+                        }
                       >
                         <Plus size={16} color="#111827" strokeWidth={2.5} />
                       </TouchableOpacity>
@@ -729,6 +894,7 @@ export default function RutinaDetailScreen() {
                               placeholder={ejercicio.reps}
                               style={styles.setInput}
                               placeholderTextColor="#9ca3af"
+                              editable={!saving && !draftReadOnly}
                             />
                           </View>
 
@@ -753,6 +919,7 @@ export default function RutinaDetailScreen() {
                               keyboardType="decimal-pad"
                               style={styles.setInput}
                               placeholderTextColor="#9ca3af"
+                              editable={!saving && !draftReadOnly}
                             />
                           </View>
                         </View>
@@ -769,10 +936,10 @@ export default function RutinaDetailScreen() {
         <TouchableOpacity
           style={[
             styles.finishButton,
-            (!allCompleted || saving) && styles.finishButtonDisabled,
+            (!canFinalize || saving) && styles.finishButtonDisabled,
           ]}
           onPress={handleFinishWorkout}
-          disabled={!allCompleted || saving}
+          disabled={!canFinalize || saving}
         >
           {saving ? (
             <ActivityIndicator color="#fff" />
@@ -780,7 +947,9 @@ export default function RutinaDetailScreen() {
             <>
               <Check size={24} color="#fff" strokeWidth={2} />
               <Text style={styles.finishButtonText}>
-                {allCompleted
+                {currentDraft?.status === 'submission_pending'
+                  ? 'Reintentar finalización'
+                  : allCompleted
                   ? 'Finalizar Entrenamiento'
                   : `Completa ${ejercicios.length - completedExercises.size} ejercicio${ejercicios.length - completedExercises.size !== 1 ? 's' : ''} mas`}
               </Text>
@@ -788,6 +957,48 @@ export default function RutinaDetailScreen() {
           )}
         </TouchableOpacity>
       </View>
+
+      <ExerciseDetailModal
+        visible={detailExercise !== null}
+        exercise={
+          detailExercise
+            ? (() => {
+                const catalog = findCatalogExerciseByName(detailExercise.nombre);
+                return {
+                  name: detailExercise.nombre,
+                  muscleGroup:
+                    detailExercise.grupo_muscular ||
+                    catalog?.muscleGroup ||
+                    'General',
+                  equipmentType:
+                    detailExercise.tipo_equipo ||
+                    catalog?.equipmentType ||
+                    'Equipamiento',
+                  thumbnailUrl: detailExercise.imagen_url,
+                  detailImageUrl:
+                    detailExercise.imagen_detalle_url ||
+                    catalog?.detailImageUrl ||
+                    detailExercise.imagen_url,
+                  technique:
+                    detailExercise.descripcion_tecnica ||
+                    catalog?.technique ||
+                    'Usa un rango cómodo y controla cada repetición manteniendo una postura estable.',
+                  suggestedSets: detailExercise.series,
+                  suggestedReps: detailExercise.reps,
+                };
+              })()
+            : null
+        }
+        imageSource={
+          detailExercise
+            ? resolveExerciseImage(
+                detailExercise.imagen_detalle_url || detailExercise.imagen_url,
+                detailExercise.nombre
+              )
+            : null
+        }
+        onClose={() => setDetailExercise(null)}
+      />
     </SafeAreaView>
   );
 }
@@ -815,6 +1026,11 @@ const styles = StyleSheet.create({
   },
   headerContent: {
     flex: 1,
+  },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
   headerTitle: {
     fontSize: 24,
@@ -851,15 +1067,17 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   ejercicioImage: {
-    width: 60,
-    height: 60,
+    width: 54,
+    height: 54,
     borderRadius: 8,
   },
   ejercicioImagePlaceholder: {
-    width: 60,
-    height: 60,
+    width: 54,
+    height: 54,
     borderRadius: 8,
     backgroundColor: '#e5e7eb',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   ejercicioInfo: {
     flex: 1,

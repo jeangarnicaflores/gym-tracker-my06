@@ -3,6 +3,7 @@ import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useFrameworkReady } from '@/hooks/useFrameworkReady';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
+import { ActiveWorkoutProvider } from '@/context/ActiveWorkoutContext';
 import { View, ActivityIndicator, StyleSheet } from 'react-native';
 
 function RootLayoutNav() {
@@ -15,7 +16,10 @@ function RootLayoutNav() {
 
     const currentSegment = String(segments[0] ?? '');
     const inProtectedArea =
-      currentSegment === '(tabs)' || currentSegment === 'rutina';
+      currentSegment === '(tabs)' ||
+      currentSegment === 'rutina' ||
+      currentSegment === 'coach' ||
+      currentSegment === 'timer-modal';
     const inRecoveryFlow = currentSegment === 'update-password';
 
     if (!user && inProtectedArea) {
@@ -38,6 +42,15 @@ function RootLayoutNav() {
       <Stack.Screen name="login" />
       <Stack.Screen name="(tabs)" />
       <Stack.Screen name="rutina/[id]" />
+      <Stack.Screen name="rutina/editar/[id]" />
+      <Stack.Screen
+        name="coach"
+        options={{ presentation: 'modal', animation: 'slide_from_bottom' }}
+      />
+      <Stack.Screen
+        name="timer-modal"
+        options={{ presentation: 'modal', animation: 'slide_from_bottom' }}
+      />
       <Stack.Screen name="update-password" />
       <Stack.Screen name="+not-found" />
     </Stack>
@@ -49,8 +62,10 @@ export default function RootLayout() {
 
   return (
     <AuthProvider>
-      <RootLayoutNav />
-      <StatusBar style="auto" />
+      <ActiveWorkoutProvider>
+        <RootLayoutNav />
+        <StatusBar style="auto" />
+      </ActiveWorkoutProvider>
     </AuthProvider>
   );
 }

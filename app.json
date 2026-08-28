@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "Tracker-Myss",
-    "slug": "gym-tracker-my06",
+    "slug": "bolt-expo-nativewind",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/gymtracker-logo-mayisus.png",
@@ -13,7 +13,8 @@
     },
     "android": {
       "package": "com.mario.tracker.my06",
-      "versionCode": 1
+      "versionCode": 1,
+      "softwareKeyboardLayoutMode": "resize"
     },
     "web": {
       "bundler": "metro",
@@ -29,7 +30,11 @@
       "typedRoutes": true
     },
     "extra": {
-      "router": {}
-    }
+      "router": {},
+      "eas": {
+        "projectId": "0cb4d13e-a6fc-4f96-85d3-f696be1e1e99"
+      }
+    },
+    "owner": "mayisus6"
   }
 }

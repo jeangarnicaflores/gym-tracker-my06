@@ -24,8 +24,8 @@ privados.
 - Registro de entrenamientos por fecha
 - Registro de series, reps y peso por ejercicio
 - Seguimiento semanal
-- Historial por ejercicio
-- Proteccion contra duplicados del mismo dia
+- Historial permanente y append-only por ejercicio
+- Coach Myss con contexto del historial completo
 
 ## Instalacion
 
@@ -70,6 +70,59 @@ Notas:
 - Aplica las migraciones de `supabase/migrations/` antes de probar cambios de base de datos.
 - Si `npm run supabase:start` falla, revisa que Docker Desktop este instalado y abierto.
 
+## Coach Myss (backend)
+
+Coach Myss se ejecuta en la Edge Function autenticada `coach-myss`. La app solo
+envia el JWT de la sesion; la clave de Gemini nunca forma parte del bundle de
+Expo. La funcion consulta el historial completo mediante RLS, guarda ambos
+mensajes en Supabase y llama a Gemini API con `store: false`.
+
+Para desarrollo local:
+
+1. Aplica las migraciones, incluida
+   `20260815183000_create_coach_myss.sql`.
+2. Copia `supabase/functions/.env.example` como
+   `supabase/functions/.env.local` y reemplaza solo el placeholder de
+   `GEMINI_API_KEY`.
+3. Inicia la funcion:
+
+```bash
+npx supabase functions serve coach-myss --env-file supabase/functions/.env.local
+```
+
+Para publicar el backend en un proyecto que ya esta vinculado con la CLI de
+Supabase, ejecuta en este orden. Usa un archivo local no versionado y no pegues
+claves en el codigo, `app.json`, `eas.json` ni variables `EXPO_PUBLIC_*`:
+
+```bash
+npx supabase db push
+npx supabase secrets set --env-file supabase/functions/.env.local
+npx supabase functions deploy coach-myss
+```
+
+Antes del primer `db push` en produccion, crea un backup. La migracion nueva
+impide perdidas futuras, pero no puede reconstruir filas que una migracion
+anterior ya haya eliminado; esas solo se recuperan mediante backup/PITR.
+
+Variables admitidas:
+
+- `GEMINI_API_KEY`: obligatoria y solo de servidor.
+- `GEMINI_MODEL`: opcional; por defecto `gemini-3.5-flash-lite`.
+- `COACH_MAX_OUTPUT_TOKENS`: opcional; por defecto `600`.
+- `COACH_HISTORY_MAX_CHARS`: opcional; por defecto `70000`.
+- `COACH_PROVIDER_TIMEOUT_MS`: opcional; por defecto `30000`.
+- `COACH_PENDING_LEASE_MS`: opcional; expira respuestas interrumpidas despues
+  de `90000` ms para permitir un reintento con un nuevo UUID.
+- `COACH_ALLOWED_ORIGINS`: dominios web permitidos, separados por comas.
+
+La funcion acepta `POST` con
+`{ message, conversationId?, requestId? }`. El `requestId` UUID permite reintentos
+idempotentes. Una respuesta correcta contiene
+`{ conversation, userMessage, assistantMessage }`. El gateway mantiene
+`verify_jwt = true`, y las tablas no permiten que el cliente escriba mensajes
+ni conversaciones: para usuarios autenticados son de solo lectura y todas las
+escrituras pasan por la Edge Function, su rate limit e idempotencia.
+
 ## Scripts utiles
 
 ```bash
@@ -88,3 +141,7 @@ npm run supabase:stop
 - Usar placeholders en documentacion y ejemplos.
 - Mantener las credenciales reales solo en el entorno local, Expo/EAS o Supabase.
 - Configurar variables de produccion en Expo/EAS, no dentro de `eas.json`.
+- La app no puede actualizar ni borrar rutinas/detalles historicos. La relacion
+  con `auth.users` conserva `ON DELETE CASCADE` como excepcion de privacidad;
+  si se agrega eliminacion de cuenta, debe existir un flujo administrativo
+  explicito y probado de borrado o anonimizacion.

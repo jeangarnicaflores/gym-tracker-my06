@@ -10,12 +10,25 @@ import {
   Image,
   Platform,
   StatusBar,
+  Modal,
+  Pressable,
+  Alert,
 } from 'react-native';
 import { useRouter } from 'expo-router';
+import { useIsFocused } from '@react-navigation/native';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
 import { Rutina } from '@/types/database.types';
-import { LogOut } from 'lucide-react-native';
+import { getRoutineColor } from '@/lib/routines';
+import {
+  Copy,
+  LogOut,
+  MoreVertical,
+  Pencil,
+  Trash2,
+  X,
+} from 'lucide-react-native';
+import { CoachEntryButton } from '@/components/CoachEntryButton';
 
 const DEFAULT_RUTINAS = [
   {
@@ -591,16 +604,19 @@ const CUSTOM_EJERCICIOS_usuario2 = [
 export default function HomeScreen() {
   const [rutinas, setRutinas] = useState<Rutina[]>([]);
   const [loading, setLoading] = useState(true);
+  const [actionRoutine, setActionRoutine] = useState<Rutina | null>(null);
+  const [routineActionLoading, setRoutineActionLoading] = useState(false);
   const router = useRouter();
   const { signOut, user } = useAuth();
+  const isFocused = useIsFocused();
   const isCustomUserusuario1 = user?.rut === 'usuario1';
   const isCustomUserusuario2 = user?.rut === 'usuario2';
 
   useEffect(() => {
-    if (user) {
-      loadRutinas();
+    if (user && isFocused) {
+      void loadRutinas();
     }
-  }, [user]);
+  }, [isFocused, user]);
 
   type SeedRutina = {
     nombre: string;
@@ -622,6 +638,7 @@ export default function HomeScreen() {
     rutina_id: string;
     nombre: string;
     orden: number;
+    archived_at: string | null;
   };
 
   type ExercisePayload = {
@@ -631,29 +648,24 @@ export default function HomeScreen() {
     series: number;
     reps: string;
     orden: number;
+    archived_at?: null;
   };
 
-  const hasUnexpectedExerciseState = (
-    currentExercises: { nombre: string }[],
-    expectedExercises: readonly SeedEjercicio[]
-  ) => {
-    const currentNames = currentExercises.map((ejercicio) => ejercicio.nombre);
-    const expectedNames = expectedExercises.map((ejercicio) => ejercicio.nombre);
+  const getExerciseArchiveCapability = async (): Promise<boolean | null> => {
+    const { error } = await supabase
+      .from('ejercicios')
+      .select('id, archived_at')
+      .limit(1);
 
-    if (expectedNames.some((nombre) => !currentNames.includes(nombre))) {
+    if (!error) {
       return true;
     }
 
-    if (
-      expectedNames.some(
-        (nombre) =>
-          currentNames.filter((currentName) => currentName === nombre).length > 1
-      )
-    ) {
-      return true;
-    }
+    const missingArchiveColumn =
+      (error.code === '42703' || error.code === 'PGRST204') &&
+      error.message.toLowerCase().includes('archived_at');
 
-    return false;
+    return missingArchiveColumn ? false : null;
   };
 
   const upsertRutinasAndEjercicios = async (
@@ -681,12 +693,18 @@ export default function HomeScreen() {
       rutinasUpserted.map((rutina) => [rutina.nombre, rutina.id])
     );
 
+    const supportsExerciseArchiving = await getExerciseArchiveCapability();
+
+    if (supportsExerciseArchiving === null) {
+      return false;
+    }
+
     const rutinaIds = rutinasUpserted.map((rutina) => rutina.id);
     const { data: currentExerciseRows, error: currentExercisesError } =
       rutinaIds.length > 0
         ? await supabase
             .from('ejercicios')
-            .select('id, rutina_id, nombre, orden')
+            .select('*')
             .in('rutina_id', rutinaIds)
         : { data: [], error: null };
 
@@ -694,8 +712,14 @@ export default function HomeScreen() {
       return false;
     }
 
-    const currentExercises =
-      (currentExerciseRows as ExistingEjercicio[] | null) ?? [];
+    const currentExercises = (
+      (currentExerciseRows as ExistingEjercicio[] | null) ?? []
+    ).map((exercise) => ({
+      ...exercise,
+      archived_at: supportsExerciseArchiving
+        ? exercise.archived_at ?? null
+        : null,
+    }));
     const usedExerciseIds = new Set<string>();
     const exercisesToInsert: ExercisePayload[] = [];
     const updateResults = await Promise.all(
@@ -706,15 +730,18 @@ export default function HomeScreen() {
           return { error: null };
         }
 
-        const existingExercise = currentExercises.find(
-          (currentExercise) =>
-            currentExercise.rutina_id === rutinaId &&
-            !usedExerciseIds.has(currentExercise.id) &&
-            (currentExercise.orden === ejercicio.orden ||
-              currentExercise.nombre === ejercicio.nombre)
-        );
+        const matchesExerciseIdentity = (currentExercise: ExistingEjercicio) =>
+          currentExercise.rutina_id === rutinaId &&
+          !usedExerciseIds.has(currentExercise.id) &&
+          currentExercise.nombre === ejercicio.nombre;
+        const existingExercise =
+          currentExercises.find(
+            (currentExercise) =>
+              currentExercise.archived_at === null &&
+              matchesExerciseIdentity(currentExercise)
+          ) ?? currentExercises.find(matchesExerciseIdentity);
 
-        const exercisePayload = {
+        const exercisePayload: ExercisePayload = {
           rutina_id: rutinaId,
           nombre: ejercicio.nombre,
           imagen_url: ejercicio.imagen_url,
@@ -722,6 +749,10 @@ export default function HomeScreen() {
           reps: ejercicio.reps,
           orden: ejercicio.orden,
         };
+
+        if (supportsExerciseArchiving) {
+          exercisePayload.archived_at = null;
+        }
 
         if (!existingExercise) {
           exercisesToInsert.push(exercisePayload);
@@ -752,28 +783,21 @@ export default function HomeScreen() {
     }
 
     const staleExerciseIds = currentExercises
-      .filter((currentExercise) => !usedExerciseIds.has(currentExercise.id))
+      .filter(
+        (currentExercise) =>
+          currentExercise.archived_at === null &&
+          !usedExerciseIds.has(currentExercise.id)
+      )
       .map((currentExercise) => currentExercise.id);
 
-    if (staleExerciseIds.length > 0) {
-      const { data: referencedExerciseRows, error: referencedExercisesError } =
-        await supabase
-          .from('ejercicios_realizados')
-          .select('ejercicio_id')
-          .in('ejercicio_id', staleExerciseIds);
+    if (supportsExerciseArchiving && staleExerciseIds.length > 0) {
+      const { error: archiveExercisesError } = await supabase
+        .from('ejercicios')
+        .update({ archived_at: new Date().toISOString() })
+        .in('id', staleExerciseIds);
 
-      if (!referencedExercisesError) {
-        const referencedExerciseIds = new Set(
-          ((referencedExerciseRows as { ejercicio_id: string }[] | null) ?? [])
-            .map((exercise) => exercise.ejercicio_id)
-        );
-        const deletableExerciseIds = staleExerciseIds.filter(
-          (exerciseId) => !referencedExerciseIds.has(exerciseId)
-        );
-
-        if (deletableExerciseIds.length > 0) {
-          await supabase.from('ejercicios').delete().in('id', deletableExerciseIds);
-        }
+      if (archiveExercisesError) {
+        return false;
       }
     }
 
@@ -818,72 +842,59 @@ export default function HomeScreen() {
       .order('orden', { ascending: true });
 
     if (data && data.length > 0) {
-      if (isCustomUserusuario1) {
-        const routineC = data.find((rutina) => rutina.nombre === 'C');
-        const { data: currentExercises } = await supabase
-          .from('ejercicios')
-          .select('nombre')
-          .in(
-            'rutina_id',
-            data.map((rutina) => rutina.id)
-          );
+      const expectedRoutineSeeds = isCustomUserusuario2
+        ? CUSTOM_RUTINAS_usuario2
+        : isCustomUserusuario1
+          ? CUSTOM_RUTINAS_usuario1
+          : DEFAULT_RUTINAS;
+      const expectedExerciseSeeds = isCustomUserusuario2
+        ? CUSTOM_EJERCICIOS_usuario2
+        : isCustomUserusuario1
+          ? CUSTOM_EJERCICIOS_usuario1
+          : DEFAULT_EJERCICIOS;
+      const expectedRoutineNames = new Set(
+        expectedRoutineSeeds.map((routine) => routine.nombre)
+      );
+      const expectedRoutineIds = data
+        .filter((routine) => expectedRoutineNames.has(routine.nombre))
+        .map((routine) => routine.id);
+      const { data: existingSeedExercises } =
+        expectedRoutineIds.length > 0
+          ? await supabase
+              .from('ejercicios')
+              .select('id')
+              .in('rutina_id', expectedRoutineIds)
+              .limit(1)
+          : { data: [] };
 
-        const exerciseNames = new Set(
-          (currentExercises ?? []).map((ejercicio) => ejercicio.nombre)
+      // Recupera usuarios cuya creación inicial alcanzó a guardar las rutinas,
+      // pero no los ejercicios porque el frontend moderno se ejecutó antes de
+      // que existiera `archived_at` en el proyecto remoto.
+      if (expectedRoutineIds.length > 0 && existingSeedExercises?.length === 0) {
+        const recovered = await upsertRutinasAndEjercicios(
+          expectedRoutineSeeds,
+          expectedExerciseSeeds
         );
-        const hasDuplicatedOrUnexpectedExercises = hasUnexpectedExerciseState(
-          currentExercises ?? [],
-          CUSTOM_EJERCICIOS_usuario1
-        );
-        if (
-          data.length !== CUSTOM_RUTINAS_usuario1.length ||
-          routineC?.descripcion !== 'Dia C - Piernas' ||
-          hasDuplicatedOrUnexpectedExercises ||
-          !exerciseNames.has('Press superior con barra') ||
-          !exerciseNames.has('Crunch en polea alta de pie') ||
-          !exerciseNames.has('Elevación de Talones Sentado en Máquina') ||
-          !exerciseNames.has('Abductores en maquina')
-        ) {
-          const updated = await upsertRutinasAndEjercicios(
-            CUSTOM_RUTINAS_usuario1,
-            CUSTOM_EJERCICIOS_usuario1
-          );
 
-          if (updated) {
-            const { data: refreshedRutinas } = await supabase
-              .from('rutinas')
-              .select('*')
-              .eq('user_id', user.id)
-              .order('orden', { ascending: true });
-            setRutinas(refreshedRutinas ?? []);
-            setLoading(false);
-            return;
-          }
-        }
-      }
-
-      if (
-        isCustomUserusuario2 &&
-        (data.length !== CUSTOM_RUTINAS_usuario2.length ||
-          !data.some((rutina) => rutina.nombre === 'D'))
-      ) {
-        const updated = await upsertRutinasAndEjercicios(
-          CUSTOM_RUTINAS_usuario2,
-          CUSTOM_EJERCICIOS_usuario2
-        );
-        if (updated) {
-          const { data: refreshedRutinas } = await supabase
+        if (recovered) {
+          const { data: recoveredRutinas } = await supabase
             .from('rutinas')
             .select('*')
             .eq('user_id', user.id)
             .order('orden', { ascending: true });
-          setRutinas(refreshedRutinas ?? []);
+          setRutinas(
+            (recoveredRutinas ?? []).filter(
+              (routine) => routine.archived_at == null
+            )
+          );
           setLoading(false);
           return;
         }
       }
 
-      setRutinas(data);
+      // Desde este punto las plantillas son propiedad del usuario: no se vuelven
+      // a sincronizar con los seeds porque eso desharía sus ediciones.
+      setRutinas(data.filter((routine) => routine.archived_at == null));
       setLoading(false);
       return;
     }
@@ -895,7 +906,9 @@ export default function HomeScreen() {
         .select('*')
         .eq('user_id', user.id)
         .order('orden', { ascending: true });
-      setRutinas(seededRutinas ?? []);
+      setRutinas(
+        (seededRutinas ?? []).filter((routine) => routine.archived_at == null)
+      );
     } else {
       setRutinas([]);
     }
@@ -906,19 +919,81 @@ export default function HomeScreen() {
     await signOut();
   };
 
-  const getRutinaColor = (nombre: string) => {
-    switch (nombre) {
-      case 'A':
-        return '#3b82f6';
-      case 'B':
-        return '#10b981';
-      case 'C':
-        return '#f59e0b';
-      case 'D':
-        return '#8b5cf6';
-      default:
-        return '#6b7280';
+  const handleEditRoutine = (routine: Rutina) => {
+    setActionRoutine(null);
+    router.push(`/rutina/editar/${routine.id}`);
+  };
+
+  const handleDuplicateRoutine = async (routine: Rutina) => {
+    if (routineActionLoading) return;
+
+    setRoutineActionLoading(true);
+    const { error } = await supabase.rpc('duplicar_rutina', {
+      p_rutina_id: routine.id,
+    });
+    setRoutineActionLoading(false);
+
+    if (error) {
+      Alert.alert(
+        error.code === 'PGRST202'
+          ? 'Servidor pendiente de actualizar'
+          : 'No se pudo duplicar',
+        error.code === 'PGRST202'
+          ? 'Falta aplicar la migración de administración de rutinas en Supabase.'
+          : error.message || 'Inténtalo nuevamente.'
+      );
+      return;
     }
+
+    setActionRoutine(null);
+    await loadRutinas();
+    Alert.alert('Rutina duplicada', 'La copia ya está disponible y puedes editarla.');
+  };
+
+  const archiveRoutine = async (routine: Rutina) => {
+    setRoutineActionLoading(true);
+    const { error } = await supabase.rpc('archivar_rutina', {
+      p_rutina_id: routine.id,
+    });
+    setRoutineActionLoading(false);
+
+    if (error) {
+      Alert.alert(
+        error.code === 'PGRST202'
+          ? 'Servidor pendiente de actualizar'
+          : 'No se pudo eliminar',
+        error.code === 'PGRST202'
+          ? 'Falta aplicar la migración de administración de rutinas en Supabase.'
+          : error.message || 'Inténtalo nuevamente.'
+      );
+      return;
+    }
+
+    setActionRoutine(null);
+    setRutinas((current) => current.filter((item) => item.id !== routine.id));
+  };
+
+  const handleDeleteRoutine = (routine: Rutina) => {
+    if (rutinas.length <= 1) {
+      Alert.alert(
+        'No se puede eliminar',
+        'Debes conservar al menos una rutina disponible.'
+      );
+      return;
+    }
+
+    Alert.alert(
+      `¿Eliminar Rutina ${routine.nombre}?`,
+      'Esta acción no se puede deshacer. Tu historial de entrenamientos se conservará.',
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: 'Eliminar',
+          style: 'destructive',
+          onPress: () => void archiveRoutine(routine),
+        },
+      ]
+    );
   };
 
   if (loading) {
@@ -940,9 +1015,17 @@ export default function HomeScreen() {
           />
           <Text style={styles.headerTitle}>Tracker-Myss</Text>
         </View>
-        <TouchableOpacity onPress={handleSignOut} style={styles.logoutButton}>
-          <LogOut size={24} color="#6b7280" />
-        </TouchableOpacity>
+        <View style={styles.headerActions}>
+          <TouchableOpacity
+            onPress={handleSignOut}
+            style={styles.logoutButton}
+            accessibilityRole="button"
+            accessibilityLabel="Cerrar sesión"
+          >
+            <LogOut size={24} color="#6b7280" />
+          </TouchableOpacity>
+          <CoachEntryButton />
+        </View>
       </View>
 
       <ScrollView style={styles.content}>
@@ -953,33 +1036,133 @@ export default function HomeScreen() {
 
         <View style={styles.rutinasContainer}>
           {rutinas.map((rutina) => (
-            <TouchableOpacity
+            <View
               key={rutina.id}
               style={[
                 styles.rutinaCard,
-                { borderLeftColor: getRutinaColor(rutina.nombre) },
+                { borderLeftColor: getRoutineColor(rutina.nombre) },
               ]}
-              onPress={() => router.push(`/rutina/${rutina.id}`)}
             >
-              <View
-                style={[
-                  styles.rutinaIcon,
-                  { backgroundColor: getRutinaColor(rutina.nombre) },
-                ]}
+              <TouchableOpacity
+                style={styles.rutinaMainAction}
+                onPress={() => router.push(`/rutina/${rutina.id}`)}
+                activeOpacity={0.82}
               >
-                <Text style={styles.rutinaIconText}>{rutina.nombre}</Text>
-              </View>
-              <View style={styles.rutinaInfo}>
-                <Text style={styles.rutinaName}>Rutina {rutina.nombre}</Text>
-                <Text style={styles.rutinaDescription}>
-                  {rutina.descripcion || 'Entrenamiento completo'}
-                </Text>
-              </View>
-            </TouchableOpacity>
+                <View
+                  style={[
+                    styles.rutinaIcon,
+                    { backgroundColor: getRoutineColor(rutina.nombre) },
+                  ]}
+                >
+                  <Text style={styles.rutinaIconText}>{rutina.nombre}</Text>
+                </View>
+                <View style={styles.rutinaInfo}>
+                  <Text style={styles.rutinaName}>Rutina {rutina.nombre}</Text>
+                  <Text style={styles.rutinaDescription}>
+                    {rutina.descripcion || 'Entrenamiento completo'}
+                  </Text>
+                </View>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.routineMenuButton}
+                onPress={() => setActionRoutine(rutina)}
+                accessibilityRole="button"
+                accessibilityLabel={`Opciones de Rutina ${rutina.nombre}`}
+              >
+                <MoreVertical size={24} color="#6b7280" />
+              </TouchableOpacity>
+            </View>
           ))}
         </View>
       </ScrollView>
+
+      <Modal
+        visible={actionRoutine !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={() => !routineActionLoading && setActionRoutine(null)}
+      >
+        <Pressable
+          style={styles.actionSheetBackdrop}
+          onPress={() => !routineActionLoading && setActionRoutine(null)}
+        >
+          <Pressable
+            style={styles.actionSheet}
+            onPress={(event) => event.stopPropagation()}
+          >
+            <View style={styles.actionSheetHeader}>
+              <View>
+                <Text style={styles.actionSheetTitle}>
+                  Rutina {actionRoutine?.nombre}
+                </Text>
+                <Text style={styles.actionSheetSubtitle} numberOfLines={1}>
+                  {actionRoutine?.descripcion || 'Entrenamiento completo'}
+                </Text>
+              </View>
+              <TouchableOpacity
+                style={styles.actionSheetClose}
+                onPress={() => setActionRoutine(null)}
+                disabled={routineActionLoading}
+              >
+                <X size={22} color="#6b7280" />
+              </TouchableOpacity>
+            </View>
+
+            {routineActionLoading ? (
+              <ActivityIndicator style={styles.actionSheetLoader} color="#2563eb" />
+            ) : (
+              <>
+                <RoutineAction
+                  icon={<Pencil size={21} color="#2563eb" />}
+                  label="Editar rutina"
+                  onPress={() => actionRoutine && handleEditRoutine(actionRoutine)}
+                />
+                <RoutineAction
+                  icon={<Copy size={21} color="#2563eb" />}
+                  label="Duplicar rutina"
+                  onPress={() =>
+                    actionRoutine && void handleDuplicateRoutine(actionRoutine)
+                  }
+                />
+                <RoutineAction
+                  icon={<Trash2 size={21} color="#dc2626" />}
+                  label="Eliminar rutina"
+                  danger
+                  onPress={() => actionRoutine && handleDeleteRoutine(actionRoutine)}
+                />
+              </>
+            )}
+          </Pressable>
+        </Pressable>
+      </Modal>
     </SafeAreaView>
+  );
+}
+
+function RoutineAction({
+  icon,
+  label,
+  onPress,
+  danger = false,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  onPress: () => void;
+  danger?: boolean;
+}) {
+  return (
+    <TouchableOpacity style={styles.actionSheetItem} onPress={onPress}>
+      <View style={styles.actionSheetItemIcon}>{icon}</View>
+      <Text
+        style={[
+          styles.actionSheetItemText,
+          danger && styles.actionSheetItemTextDanger,
+        ]}
+      >
+        {label}
+      </Text>
+    </TouchableOpacity>
   );
 }
 
@@ -1018,6 +1201,11 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#111827',
   },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
   logoutButton: {
     padding: 8,
   },
@@ -1044,16 +1232,32 @@ const styles = StyleSheet.create({
   rutinaCard: {
     backgroundColor: '#fff',
     borderRadius: 12,
-    padding: 20,
+    paddingVertical: 12,
+    paddingLeft: 16,
+    paddingRight: 8,
     borderLeftWidth: 4,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 16,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.05,
     shadowRadius: 2,
     elevation: 2,
+  },
+  rutinaMainAction: {
+    flex: 1,
+    minWidth: 0,
+    paddingVertical: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 16,
+  },
+  routineMenuButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   rutinaIcon: {
     width: 56,
@@ -1079,5 +1283,67 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#6b7280',
     marginTop: 4,
+  },
+  actionSheetBackdrop: {
+    flex: 1,
+    justifyContent: 'flex-end',
+    backgroundColor: 'rgba(15, 23, 42, 0.48)',
+  },
+  actionSheet: {
+    paddingHorizontal: 20,
+    paddingTop: 18,
+    paddingBottom: Platform.OS === 'android' ? 30 : 22,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    backgroundColor: '#fff',
+  },
+  actionSheetHeader: {
+    marginBottom: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  actionSheetTitle: {
+    color: '#111827',
+    fontSize: 20,
+    fontWeight: '700',
+  },
+  actionSheetSubtitle: {
+    maxWidth: 260,
+    marginTop: 3,
+    color: '#6b7280',
+    fontSize: 13,
+  },
+  actionSheetClose: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#f3f4f6',
+  },
+  actionSheetLoader: {
+    marginVertical: 38,
+  },
+  actionSheetItem: {
+    minHeight: 56,
+    borderTopWidth: 1,
+    borderTopColor: '#f3f4f6',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  actionSheetItemIcon: {
+    width: 34,
+    alignItems: 'center',
+  },
+  actionSheetItemText: {
+    color: '#111827',
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  actionSheetItemTextDanger: {
+    color: '#dc2626',
   },
 });

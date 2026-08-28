@@ -14,6 +14,7 @@ import {
 } from 'react-native';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
+import { CoachEntryButton } from '@/components/CoachEntryButton';
 
 type CuentaData = {
   rut: string | null;
@@ -240,6 +241,7 @@ export default function CuentaScreen() {
               <Text style={styles.editButtonText}>Editar</Text>
             </TouchableOpacity>
           )}
+          <CoachEntryButton />
         </View>
       </View>
 

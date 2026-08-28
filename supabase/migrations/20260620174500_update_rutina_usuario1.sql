@@ -11,6 +11,10 @@
     - Removes "Remo al menton en polea"
     - Adds "Elevación de Talones Sentado en Máquina"
     - Adds "Abductores en maquina"
+
+  Existing exercise rows are preserved here because they may already be
+  referenced by workout history. Missing catalog rows are added without using
+  DELETE; later application synchronization can ignore obsolete definitions.
 */
 
 DO $$
@@ -46,12 +50,6 @@ BEGIN
     WHERE user_id = v_user
       AND nombre IN ('A', 'B', 'C')
     RETURNING id, nombre
-  ),
-  removed AS (
-    DELETE FROM ejercicios e
-    USING target_rutinas r
-    WHERE e.rutina_id = r.id
-    RETURNING e.id
   )
   INSERT INTO ejercicios (rutina_id, nombre, imagen_url, series, reps, orden)
   SELECT
@@ -82,5 +80,11 @@ BEGIN
       ('C', 4, 'Elevación de Talones Sentado en Máquina', 'assets/images/Rutina C usuario1/Elevación de Talones Sentado en Máquina.png', 4, '15-20'),
       ('C', 5, 'Abductores en maquina', 'assets/images/Rutina C usuario1/Abductores en maquina.png', 3, '12-15')
   ) AS e(rutina, orden, nombre, imagen_url, series, reps)
-    ON r.nombre = e.rutina;
+    ON r.nombre = e.rutina
+  WHERE NOT EXISTS (
+    SELECT 1
+    FROM ejercicios existing_exercise
+    WHERE existing_exercise.rutina_id = r.id
+      AND existing_exercise.nombre = e.nombre
+  );
 END $$;

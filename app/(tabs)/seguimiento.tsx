@@ -24,20 +24,27 @@ import {
   getHeaviestWeight,
   getSeriesFromRecord,
 } from '@/lib/workoutTracking';
+import { getRoutineColor } from '@/lib/routines';
+import { CoachEntryButton } from '@/components/CoachEntryButton';
 import {
   ChileWeekDay,
   formatChileDate,
   getChileWeekDays,
   getChileWeekRange,
 } from '@/lib/chileDate';
-import { Check, ChevronDown, ChevronUp, Dumbbell } from 'lucide-react-native';
+import {
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Dumbbell,
+} from 'lucide-react-native';
 
 interface EjercicioRealizadoConEjercicio extends EjercicioRealizado {
   ejercicios: Ejercicio | null;
 }
 
 interface EntrenamientoConRutina extends EntrenamientoRealizado {
-  rutinas: Rutina;
+  rutinas: Rutina | null;
   ejercicios_realizados: EjercicioRealizadoConEjercicio[];
 }
 
@@ -69,7 +76,8 @@ export default function SeguimientoScreen() {
       .eq('user_id', user!.id)
       .gte('fecha', startDateString)
       .lte('fecha', endDateString)
-      .order('fecha', { ascending: true });
+      .order('fecha', { ascending: true })
+      .order('created_at', { ascending: true });
 
     if (workoutsError) {
       console.error('No se pudieron cargar los entrenamientos:', workoutsError);
@@ -81,8 +89,9 @@ export default function SeguimientoScreen() {
     }
 
     const workoutsWithRutina =
-      ((workoutRows as (EntrenamientoRealizado & { rutinas: Rutina })[] | null) ??
-        []);
+      ((workoutRows as (
+        | (EntrenamientoRealizado & { rutinas: Rutina | null })
+      )[] | null) ?? []);
     const workoutIds = workoutsWithRutina.map((workout) => workout.id);
 
     let exerciseLogs: EjercicioRealizado[] = [];
@@ -148,32 +157,9 @@ export default function SeguimientoScreen() {
         ejercicios_realizados: exerciseLogsByWorkoutId[workout.id] ?? [],
       })
     );
-    const visibleWorkouts = Array.from(
-      workouts
-        .reduce((workoutsByRoutineDate, workout) => {
-          const workoutKey = `${workout.fecha}:${workout.rutina_id}`;
-          const currentWorkout = workoutsByRoutineDate.get(workoutKey);
-          const currentExerciseCount =
-            currentWorkout?.ejercicios_realizados.length ?? -1;
-          const workoutExerciseCount = workout.ejercicios_realizados.length;
-          const currentCreatedAt = currentWorkout
-            ? new Date(currentWorkout.created_at).getTime()
-            : 0;
-          const workoutCreatedAt = new Date(workout.created_at).getTime();
-
-          if (
-            !currentWorkout ||
-            workoutExerciseCount > currentExerciseCount ||
-            (workoutExerciseCount === currentExerciseCount &&
-              workoutCreatedAt > currentCreatedAt)
-          ) {
-            workoutsByRoutineDate.set(workoutKey, workout);
-          }
-
-          return workoutsByRoutineDate;
-        }, new Map<string, EntrenamientoConRutina>())
-        .values()
-    ).sort(
+    // Seguimiento solo filtra la semana visible. No colapsamos sesiones del
+    // mismo día: cada registro permanece visible y cuenta en el historial.
+    const visibleWorkouts = workouts.sort(
       (a, b) =>
         a.fecha.localeCompare(b.fecha) ||
         new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
@@ -200,9 +186,11 @@ export default function SeguimientoScreen() {
     setLoading(false);
   };
 
-  const getEntrenamientoForDate = (date: ChileWeekDay) => {
-    return entrenamientos.find((e) => e.fecha === date.dateString);
-  };
+  const getEntrenamientosForDate = (date: ChileWeekDay) =>
+    entrenamientos.filter((workout) => workout.fecha === date.dateString);
+
+  const getRoutineName = (workout: EntrenamientoConRutina) =>
+    workout.rutina_nombre || workout.rutinas?.nombre || 'Rutina';
 
   const toggleExpandedWorkout = (workoutId: string) => {
     setExpandedWorkoutId((current) => (current === workoutId ? null : workoutId));
@@ -215,21 +203,6 @@ export default function SeguimientoScreen() {
       ...current,
       [exerciseKey]: !current[exerciseKey],
     }));
-  };
-
-  const getWorkoutColor = (nombre: string) => {
-    switch (nombre) {
-      case 'A':
-        return '#3b82f6';
-      case 'B':
-        return '#10b981';
-      case 'C':
-        return '#f59e0b';
-      case 'D':
-        return '#8b5cf6';
-      default:
-        return '#6b7280';
-    }
   };
 
   const getSortedExercises = (entrenamiento: EntrenamientoConRutina) =>
@@ -251,6 +224,9 @@ export default function SeguimientoScreen() {
 
   const dayNames = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
   const weekDays = getChileWeekDays();
+  const trainedDayCount = new Set(
+    entrenamientos.map((entrenamiento) => entrenamiento.fecha)
+  ).size;
 
   if (loading) {
     return (
@@ -263,14 +239,20 @@ export default function SeguimientoScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <Text style={styles.headerTitle}>Seguimiento</Text>
-        <Text style={styles.headerSubtitle}>Toca un día para ver ejercicios y pesos</Text>
+        <View style={styles.headerText}>
+          <Text style={styles.headerTitle}>Seguimiento</Text>
+          <Text style={styles.headerSubtitle}>
+            Toca un día para ver ejercicios y pesos
+          </Text>
+        </View>
+        <CoachEntryButton />
       </View>
 
       <ScrollView style={styles.content}>
         <View style={styles.calendarContainer}>
           {weekDays.map((date, index) => {
-            const entrenamiento = getEntrenamientoForDate(date);
+            const dayWorkouts = getEntrenamientosForDate(date);
+            const entrenamiento = dayWorkouts[dayWorkouts.length - 1];
             const isToday = date.isToday;
             const isExpanded = expandedWorkoutId === entrenamiento?.id;
 
@@ -314,7 +296,9 @@ export default function SeguimientoScreen() {
                     </View>
                     <View style={styles.rutinaBadge}>
                       <Text style={styles.rutinaBadgeText}>
-                        {entrenamiento.rutinas.nombre}
+                        {dayWorkouts.length > 1
+                          ? `${dayWorkouts.length}x`
+                          : getRoutineName(entrenamiento)}
                       </Text>
                     </View>
                   </>
@@ -333,8 +317,8 @@ export default function SeguimientoScreen() {
             </View>
             <View style={styles.statCard}>
               <Text style={styles.statValue}>
-                {entrenamientos.length > 0
-                  ? Math.round((entrenamientos.length / 7) * 100)
+                {trainedDayCount > 0
+                  ? Math.round((trainedDayCount / 7) * 100)
                   : 0}
                 %
               </Text>
@@ -352,7 +336,8 @@ export default function SeguimientoScreen() {
             <Text style={styles.historyTitle}>Historial</Text>
             {entrenamientos.map((entrenamiento) => {
               const isExpanded = expandedWorkoutId === entrenamiento.id;
-              const workoutColor = getWorkoutColor(entrenamiento.rutinas.nombre);
+              const routineName = getRoutineName(entrenamiento);
+              const workoutColor = getRoutineColor(routineName);
               const sortedExercises = getSortedExercises(entrenamiento);
 
               return (
@@ -369,12 +354,12 @@ export default function SeguimientoScreen() {
                       ]}
                     >
                       <Text style={styles.historyIconText}>
-                        {entrenamiento.rutinas.nombre}
+                        {routineName}
                       </Text>
                     </View>
                     <View style={styles.historyInfo}>
                       <Text style={styles.historyName}>
-                        Rutina {entrenamiento.rutinas.nombre}
+                        Rutina {routineName}
                       </Text>
                       <Text style={styles.historyDate}>
                         {formatChileDate(entrenamiento.fecha)}
@@ -422,7 +407,9 @@ export default function SeguimientoScreen() {
                                   />
                                   <View style={styles.exerciseTextGroup}>
                                     <Text style={styles.exerciseName}>
-                                      {detalle.ejercicios?.nombre ?? 'Ejercicio'}
+                                      {detalle.ejercicio_nombre ||
+                                        detalle.ejercicios?.nombre ||
+                                        'Ejercicio'}
                                     </Text>
                                     <Text style={styles.exerciseMeta}>
                                       {series.length > 0
@@ -517,6 +504,13 @@ const styles = StyleSheet.create({
     backgroundColor: '#fff',
     borderBottomWidth: 1,
     borderBottomColor: '#e5e7eb',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  headerText: {
+    flex: 1,
   },
   headerTitle: {
     fontSize: 28,

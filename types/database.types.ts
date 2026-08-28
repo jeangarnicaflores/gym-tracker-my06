@@ -30,6 +30,7 @@ export interface Rutina {
   nombre: string;
   descripcion: string;
   orden: number;
+  archived_at: string | null;
   created_at: string;
 }
 
@@ -41,6 +42,12 @@ export interface Ejercicio {
   series: number;
   reps: string;
   orden: number;
+  archived_at: string | null;
+  catalog_key: string | null;
+  grupo_muscular: string | null;
+  tipo_equipo: string | null;
+  imagen_detalle_url: string | null;
+  descripcion_tecnica: string | null;
   created_at: string;
 }
 
@@ -50,6 +57,10 @@ export interface EntrenamientoRealizado {
   rutina_id: string;
   fecha: string;
   completado: boolean;
+  rutina_nombre: string;
+  rutina_descripcion: string;
+  client_request_id: string;
+  client_request_fingerprint: string;
   created_at: string;
 }
 
@@ -65,5 +76,38 @@ export interface EjercicioRealizado {
   ejercicio_id: string;
   peso_kg: number | null;
   series_realizadas: SerieRealizada[] | null;
+  ejercicio_nombre: string;
+  ejercicio_series: number;
+  ejercicio_reps: string;
   created_at: string;
+}
+
+export interface CoachConversation {
+  id: string;
+  user_id: string;
+  title: string;
+  context_summary: string;
+  metadata: Record<string, unknown>;
+  created_at: string;
+  updated_at: string;
+  last_message_at: string;
+}
+
+export type CoachMessageRole = 'user' | 'assistant';
+export type CoachMessageStatus = 'pending' | 'completed' | 'failed';
+
+export interface CoachMessage {
+  id: string;
+  conversation_id: string;
+  user_id: string;
+  role: CoachMessageRole;
+  content: string;
+  status: CoachMessageStatus;
+  request_id: string;
+  reply_to_message_id: string | null;
+  model: string | null;
+  provider_response_id: string | null;
+  metadata: Record<string, unknown>;
+  created_at: string;
+  completed_at: string | null;
 }
