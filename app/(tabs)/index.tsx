@@ -6,16 +6,14 @@ import {
   ScrollView,
   TouchableOpacity,
   ActivityIndicator,
-  SafeAreaView,
   Image,
   Platform,
-  StatusBar,
   Modal,
   Pressable,
   Alert,
 } from 'react-native';
-import { useRouter } from 'expo-router';
-import { useIsFocused } from '@react-navigation/native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useIsFocused, useRouter } from 'expo-router';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
 import { Rutina } from '@/types/database.types';
@@ -1005,7 +1003,7 @@ export default function HomeScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
       <View style={styles.header}>
         <View style={styles.headerContent}>
           <Image
@@ -1081,7 +1079,9 @@ export default function HomeScreen() {
         visible={actionRoutine !== null}
         transparent
         animationType="fade"
-        onRequestClose={() => !routineActionLoading && setActionRoutine(null)}
+        onRequestClose={() => {
+          if (!routineActionLoading) setActionRoutine(null);
+        }}
       >
         <Pressable
           style={styles.actionSheetBackdrop}
@@ -1170,7 +1170,6 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#f9fafb',
-    paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight ?? 0 : 0,
   },
   loadingContainer: {
     flex: 1,

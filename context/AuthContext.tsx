@@ -15,6 +15,47 @@ type SessionUser = {
   id: string;
   email?: string | null;
   new_email?: string | null;
+  user_metadata?: Record<string, unknown> | null;
+};
+
+export type SignUpInput = {
+  email: string;
+  password: string;
+  nombre: string;
+  rut: string;
+  edad: number | null;
+  sexo: string | null;
+  peso_kg: number | null;
+  altura_cm: number | null;
+};
+
+type ProfileFields = Omit<ProfileRow, 'email'>;
+
+const PROFILE_FIELDS: (keyof ProfileFields)[] = [
+  'rut',
+  'nombre',
+  'edad',
+  'sexo',
+  'peso_kg',
+  'altura_cm',
+];
+
+// Datos de perfil guardados en user_metadata al registrarse. Se usan para
+// completar `profiles` cuando la cuenta requiere confirmar el correo y no hubo
+// sesion en el momento del registro.
+const getProfileFromMetadata = (
+  metadata?: Record<string, unknown> | null
+): Partial<ProfileFields> => {
+  if (!metadata) return {};
+
+  const result: Partial<ProfileFields> = {};
+  for (const field of PROFILE_FIELDS) {
+    const value = metadata[field];
+    if (typeof value === 'string' || typeof value === 'number') {
+      (result as Record<string, unknown>)[field] = value;
+    }
+  }
+  return result;
 };
 
 export type LocalUser = {
@@ -33,6 +74,9 @@ interface AuthContextType {
   user: LocalUser | null;
   loading: boolean;
   signIn: (identifier: string, password: string) => Promise<{ error: any }>;
+  signUp: (
+    input: SignUpInput
+  ) => Promise<{ error: any; needsConfirmation: boolean }>;
   signOut: () => Promise<void>;
   refreshUser: () => Promise<void>;
 }
@@ -96,7 +140,33 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       .eq('user_id', sessionUser.id)
       .maybeSingle();
 
-    const profile = (profileData as ProfileRow | null) ?? null;
+    const storedProfile = (profileData as ProfileRow | null) ?? null;
+
+    // Completa solo los campos vacios con lo que el usuario ingreso al
+    // registrarse; nunca pisa datos que ya existen en `profiles`.
+    const metadataProfile = getProfileFromMetadata(sessionUser.user_metadata);
+    const missingFromProfile: Partial<ProfileFields> = {};
+    for (const field of PROFILE_FIELDS) {
+      const value = metadataProfile[field];
+      if (value !== undefined && (storedProfile?.[field] ?? null) === null) {
+        (missingFromProfile as Record<string, unknown>)[field] = value;
+      }
+    }
+
+    const profile: ProfileRow | null =
+      storedProfile || Object.keys(missingFromProfile).length > 0
+        ? ({
+            email: storedProfile?.email ?? sessionUser.email ?? '',
+            rut: null,
+            nombre: null,
+            edad: null,
+            sexo: null,
+            peso_kg: null,
+            altura_cm: null,
+            ...storedProfile,
+            ...missingFromProfile,
+          } as ProfileRow)
+        : null;
 
     const nextUser = buildLocalUser(sessionUser, profile, fallbackRut);
     const profileEmail =
@@ -109,6 +179,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         user_id: sessionUser.id,
         email: profileEmail,
         rut: nextUser.rut ?? null,
+        ...missingFromProfile,
       },
       { onConflict: 'user_id' }
     );
@@ -117,14 +188,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const refreshUser = async () => {
-    const { data } = await supabase.auth.getSession();
+    const { data, error } = await supabase.auth.getSession();
+
+    if (error) {
+      // Sesion guardada invalida (p. ej. refresh token revocado o de otro
+      // proyecto): se limpia solo en el dispositivo y se vuelve al login.
+      await supabase.auth.signOut({ scope: 'local' });
+      await syncUserFromSession(null);
+      return;
+    }
+
     await syncUserFromSession(data.session?.user ?? null);
   };
 
   useEffect(() => {
     const init = async () => {
-      await refreshUser();
-      setLoading(false);
+      try {
+        await refreshUser();
+      } catch {
+        await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
+        setUser(null);
+      } finally {
+        setLoading(false);
+      }
     };
 
     void init();
@@ -202,6 +288,44 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return { error: null };
   };
 
+  const signUp = async (input: SignUpInput) => {
+    const email = input.email.trim().toLowerCase();
+    const profileData: ProfileFields = {
+      rut: normalizeValue(input.rut),
+      nombre: input.nombre.trim(),
+      edad: input.edad,
+      sexo: input.sexo,
+      peso_kg: input.peso_kg,
+      altura_cm: input.altura_cm,
+    };
+
+    const { data, error } = await supabase.auth.signUp({
+      email,
+      password: input.password,
+      options: { data: profileData },
+    });
+
+    if (error) {
+      return { error, needsConfirmation: false };
+    }
+
+    // Supabase responde sin error y sin identidades cuando el correo ya esta
+    // registrado (para no revelar cuentas existentes).
+    if (data.user && (data.user.identities?.length ?? 0) === 0) {
+      return {
+        error: new Error('User already registered'),
+        needsConfirmation: false,
+      };
+    }
+
+    if (!data.session) {
+      return { error: null, needsConfirmation: true };
+    }
+
+    await syncUserFromSession(data.user ?? null);
+    return { error: null, needsConfirmation: false };
+  };
+
   const signOut = async () => {
     await supabase.auth.signOut();
     setUser(null);
@@ -209,7 +333,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <AuthContext.Provider
-      value={{ user, loading, signIn, signOut, refreshUser }}
+      value={{ user, loading, signIn, signUp, signOut, refreshUser }}
     >
       {children}
     </AuthContext.Provider>

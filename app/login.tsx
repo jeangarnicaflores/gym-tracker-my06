@@ -14,6 +14,7 @@ import {
 import { useAuth } from '@/context/AuthContext';
 import { supabase } from '@/lib/supabase';
 import { getAuthRedirectUrl } from '@/lib/authRedirect';
+import { useRouter } from 'expo-router';
 
 export default function LoginScreen() {
   const [identifier, setIdentifier] = useState('');
@@ -26,20 +27,21 @@ export default function LoginScreen() {
   const [sendingRecovery, setSendingRecovery] = useState(false);
   const [error, setError] = useState('');
   const { signIn } = useAuth();
+  const router = useRouter();
 
   const formatErrorMessage = (message?: string) => {
     if (!message) {
-      return 'No se pudo iniciar sesion';
+      return 'No se pudo iniciar sesión';
     }
 
     const normalizedMessage = message.toLowerCase();
 
     if (normalizedMessage.includes('network request failed')) {
-      return 'No se pudo conectar al servidor. Revisa tu conexion e intenta nuevamente.';
+      return 'No se pudo conectar al servidor. Revisa tu conexión e intenta nuevamente.';
     }
 
     if (normalizedMessage.includes('invalid login credentials')) {
-      return 'Correo o contrasena incorrectos';
+      return 'Correo o contraseña incorrectos';
     }
 
     return message;
@@ -49,7 +51,7 @@ export default function LoginScreen() {
     setError('');
 
     if (!identifier || !password) {
-      setError('Ingresa tu correo y contrasena.');
+      setError('Ingresa tu correo y contraseña.');
       return;
     }
 
@@ -90,7 +92,7 @@ export default function LoginScreen() {
 
     Alert.alert(
       'Correo enviado',
-      'Te enviamos un enlace temporal. Abre el correo desde el telefono para crear una nueva contrasena.'
+      'Te enviamos un enlace temporal. Abre el correo desde el teléfono para crear una nueva contraseña.'
     );
     setRecovering(false);
     setRecoveryRut('');
@@ -175,7 +177,7 @@ export default function LoginScreen() {
               <View style={styles.passwordField}>
                 <TextInput
                   style={styles.passwordInput}
-                  placeholder="Contrasena"
+                  placeholder="Contraseña"
                   placeholderTextColor="#9ca3af"
                   value={password}
                   onChangeText={setPassword}
@@ -203,7 +205,7 @@ export default function LoginScreen() {
                 {loading ? (
                   <ActivityIndicator color="#fff" />
                 ) : (
-                  <Text style={styles.buttonText}>Iniciar sesion</Text>
+                  <Text style={styles.buttonText}>Iniciar sesión</Text>
                 )}
               </TouchableOpacity>
 
@@ -215,9 +217,18 @@ export default function LoginScreen() {
                 }}
               >
                 <Text style={styles.linkButtonText}>
-                  Olvidaste la contrasena?
+                  ¿Olvidaste la contraseña?
                 </Text>
               </TouchableOpacity>
+
+              <View style={styles.divider} />
+
+              <View style={styles.signupRow}>
+                <Text style={styles.signupText}>¿No tienes cuenta? </Text>
+                <TouchableOpacity onPress={() => router.push('/registro')}>
+                  <Text style={styles.linkButtonText}>Crear cuenta</Text>
+                </TouchableOpacity>
+              </View>
             </>
           )}
         </View>
@@ -321,5 +332,20 @@ const styles = StyleSheet.create({
     color: '#ef4444',
     fontSize: 14,
     marginBottom: 8,
+  },
+  divider: {
+    height: 1,
+    backgroundColor: '#e5e7eb',
+    marginVertical: 8,
+  },
+  signupRow: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingVertical: 14,
+  },
+  signupText: {
+    color: '#6b7280',
+    fontSize: 14,
   },
 });

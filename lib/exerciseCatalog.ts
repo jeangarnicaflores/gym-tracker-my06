@@ -226,7 +226,7 @@ export const EXERCISES_BY_ID: ReadonlyMap<string, ExerciseCatalogItem> = new Map
   ])
 );
 
-const normalizeExerciseName = (value: string) =>
+export const normalizeExerciseName = (value: string) =>
   value
     .toLowerCase()
     .normalize('NFD')

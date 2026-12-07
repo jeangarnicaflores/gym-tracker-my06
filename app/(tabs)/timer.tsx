@@ -16,9 +16,7 @@ import {
   NativeSyntheticEvent,
   Platform,
   Pressable,
-  SafeAreaView,
   ScrollView,
-  StatusBar,
   StyleSheet,
   Text,
   TextInput,
@@ -26,8 +24,17 @@ import {
   Vibration,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
-import { Flag, Pause, Play, Plus, RotateCcw, X } from 'lucide-react-native';
+import {
+  Flag,
+  Pause,
+  Play,
+  Plus,
+  RotateCcw,
+  Trash2,
+  X,
+} from 'lucide-react-native';
 import { useAuth } from '@/context/AuthContext';
 import { CoachEntryButton } from '@/components/CoachEntryButton';
 import {
@@ -187,6 +194,9 @@ export function TimerExperience({ onClose }: { onClose?: () => void }) {
   const [presetSeconds, setPresetSeconds] = useState(0);
   const [pendingReplacement, setPendingReplacement] =
     useState<TimerPreset | null>(null);
+  // Id del tiempo personalizado que se esta editando; null = creando uno nuevo.
+  const [editingPresetId, setEditingPresetId] = useState<string | null>(null);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
 
   const allPresets = useMemo(
     () => [...FIXED_TIMER_PRESETS, ...customPresets],
@@ -436,11 +446,20 @@ export function TimerExperience({ onClose }: { onClose?: () => void }) {
     setLaps([]);
   };
 
-  const openPresetEditor = () => {
-    setPresetName('');
-    setPresetHours(0);
-    setPresetMinutes(1);
-    setPresetSeconds(0);
+  const openPresetEditor = (preset?: TimerPreset) => {
+    if (preset) {
+      setPresetName(preset.name);
+      setPresetHours(Math.floor(preset.durationSeconds / 3_600));
+      setPresetMinutes(Math.floor((preset.durationSeconds % 3_600) / 60));
+      setPresetSeconds(preset.durationSeconds % 60);
+    } else {
+      setPresetName('');
+      setPresetHours(0);
+      setPresetMinutes(1);
+      setPresetSeconds(0);
+    }
+    setEditingPresetId(preset?.id ?? null);
+    setConfirmingDelete(false);
     setPendingReplacement(null);
     setEditorSession((current) => current + 1);
     setPresetEditorVisible(true);
@@ -487,10 +506,24 @@ export function TimerExperience({ onClose }: { onClose?: () => void }) {
     }
 
     const draftPreset: TimerPreset = {
-      id: createPresetId(),
+      id: editingPresetId ?? createPresetId(),
       name: presetName.trim().slice(0, 20),
       durationSeconds: draftDurationSeconds,
     };
+
+    if (editingPresetId) {
+      const saved = await persistCustomPresets(
+        customPresets.map((preset) =>
+          preset.id === editingPresetId ? draftPreset : preset
+        ),
+        draftPreset
+      );
+
+      if (saved) {
+        setPresetEditorVisible(false);
+      }
+      return;
+    }
 
     if (customPresets.length >= MAX_CUSTOM_TIMER_PRESETS) {
       setPendingReplacement(draftPreset);
@@ -506,6 +539,43 @@ export function TimerExperience({ onClose }: { onClose?: () => void }) {
 
     if (saved) {
       setPresetEditorVisible(false);
+    }
+  };
+
+  const handleDeletePreset = async () => {
+    if (!editingPresetId || !user?.id || presetSaving) {
+      return;
+    }
+
+    // Primer toque: pide confirmacion dentro del mismo editor.
+    if (!confirmingDelete) {
+      setConfirmingDelete(true);
+      return;
+    }
+
+    setPresetSaving(true);
+
+    try {
+      const storedPresets = await saveTimerPresets(
+        user.id,
+        customPresets.filter((preset) => preset.id !== editingPresetId)
+      );
+      setCustomPresets(storedPresets);
+
+      if (selectedPresetId === editingPresetId && !timerRunning) {
+        selectTimerPreset(FIXED_TIMER_PRESETS[0]);
+      }
+
+      setPresetEditorVisible(false);
+    } catch (error) {
+      console.error('No se pudo eliminar el tiempo personalizado:', error);
+      Alert.alert(
+        'No se pudo eliminar',
+        'Intenta eliminar el tiempo personalizado nuevamente.'
+      );
+    } finally {
+      setPresetSaving(false);
+      setConfirmingDelete(false);
     }
   };
 
@@ -568,9 +638,18 @@ export function TimerExperience({ onClose }: { onClose?: () => void }) {
                 key={preset.id}
                 style={[styles.chip, isSelected && styles.chipSelected]}
                 onPress={() => selectTimerPreset(preset)}
+                onLongPress={
+                  isFixed ? undefined : () => openPresetEditor(preset)
+                }
+                delayLongPress={350}
                 activeOpacity={0.8}
                 accessibilityRole="button"
                 accessibilityLabel={`Seleccionar tiempo ${label}`}
+                accessibilityHint={
+                  isFixed
+                    ? undefined
+                    : 'Mantén presionado para editar o eliminar'
+                }
                 accessibilityState={{ selected: isSelected }}
               >
                 <Text
@@ -590,7 +669,7 @@ export function TimerExperience({ onClose }: { onClose?: () => void }) {
               styles.createChip,
               presetsLoading && styles.createChipDisabled,
             ]}
-            onPress={openPresetEditor}
+            onPress={() => openPresetEditor()}
             disabled={presetsLoading}
             activeOpacity={0.8}
             accessibilityRole="button"
@@ -610,6 +689,9 @@ export function TimerExperience({ onClose }: { onClose?: () => void }) {
           ) : null}
           <Text style={styles.helperText}>
             Puedes guardar hasta {MAX_CUSTOM_TIMER_PRESETS} tiempos personalizados.
+            {customPresets.length > 0
+              ? ' Mantén presionado uno para editarlo o eliminarlo.'
+              : ''}
           </Text>
         </View>
       </View>
@@ -757,7 +839,10 @@ export function TimerExperience({ onClose }: { onClose?: () => void }) {
   );
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView
+      style={styles.container}
+      edges={onClose ? undefined : ['top', 'left', 'right']}
+    >
       <View style={styles.header}>
         <View style={styles.headerTitleGroup}>
           {onClose ? (
@@ -841,9 +926,13 @@ export function TimerExperience({ onClose }: { onClose?: () => void }) {
             <View style={styles.modalCard}>
               <View style={styles.modalHeader}>
                 <View>
-                  <Text style={styles.modalTitle}>Crear tiempo</Text>
+                  <Text style={styles.modalTitle}>
+                    {editingPresetId ? 'Editar tiempo' : 'Crear tiempo'}
+                  </Text>
                   <Text style={styles.modalSubtitle}>
-                    Elige una duración y un nombre corto.
+                    {editingPresetId
+                      ? 'Cambia la duración o el nombre.'
+                      : 'Elige una duración y un nombre corto.'}
                   </Text>
                 </View>
                 <TouchableOpacity
@@ -914,11 +1003,46 @@ export function TimerExperience({ onClose }: { onClose?: () => void }) {
                   <ActivityIndicator size="small" color="#fff" />
                 ) : null}
                 <Text style={styles.saveButtonText}>
-                  {customPresets.length >= MAX_CUSTOM_TIMER_PRESETS
-                    ? 'Continuar para reemplazar'
-                    : 'Guardar tiempo'}
+                  {editingPresetId
+                    ? 'Guardar cambios'
+                    : customPresets.length >= MAX_CUSTOM_TIMER_PRESETS
+                      ? 'Continuar para reemplazar'
+                      : 'Guardar tiempo'}
                 </Text>
               </TouchableOpacity>
+
+              {editingPresetId ? (
+                <TouchableOpacity
+                  style={[
+                    styles.deleteButton,
+                    confirmingDelete && styles.deleteButtonConfirm,
+                  ]}
+                  onPress={() => void handleDeletePreset()}
+                  disabled={presetSaving}
+                  activeOpacity={0.85}
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    confirmingDelete
+                      ? 'Confirmar eliminar tiempo personalizado'
+                      : 'Eliminar tiempo personalizado'
+                  }
+                >
+                  <Trash2
+                    size={18}
+                    color={confirmingDelete ? '#fff' : '#dc2626'}
+                  />
+                  <Text
+                    style={[
+                      styles.deleteButtonText,
+                      confirmingDelete && styles.deleteButtonTextConfirm,
+                    ]}
+                  >
+                    {confirmingDelete
+                      ? 'Toca de nuevo para eliminar'
+                      : 'Eliminar tiempo'}
+                  </Text>
+                </TouchableOpacity>
+              ) : null}
             </View>
           </KeyboardAvoidingView>
         </Modal>
@@ -996,7 +1120,6 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#f9fafb',
-    paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight ?? 0 : 0,
   },
   header: {
     paddingHorizontal: 20,
@@ -1465,6 +1588,31 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontSize: 16,
     fontWeight: '700',
+  },
+  deleteButton: {
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#fecaca',
+    backgroundColor: '#fef2f2',
+    marginTop: 10,
+    paddingHorizontal: 18,
+  },
+  deleteButtonConfirm: {
+    borderColor: '#dc2626',
+    backgroundColor: '#dc2626',
+  },
+  deleteButtonText: {
+    color: '#dc2626',
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  deleteButtonTextConfirm: {
+    color: '#fff',
   },
   replacementCard: {
     paddingBottom: Platform.OS === 'ios' ? 34 : 24,

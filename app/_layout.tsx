@@ -40,6 +40,7 @@ function RootLayoutNav() {
   return (
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Screen name="login" />
+      <Stack.Screen name="registro" />
       <Stack.Screen name="(tabs)" />
       <Stack.Screen name="rutina/[id]" />
       <Stack.Screen name="rutina/editar/[id]" />
@@ -64,7 +65,7 @@ export default function RootLayout() {
     <AuthProvider>
       <ActiveWorkoutProvider>
         <RootLayoutNav />
-        <StatusBar style="auto" />
+        <StatusBar style="dark" />
       </ActiveWorkoutProvider>
     </AuthProvider>
   );

@@ -612,7 +612,7 @@ export default function CoachScreen() {
                 <ActivityIndicator size="large" color="#3b82f6" />
                 <Text style={styles.centerStateText}>Cargando tu conversación…</Text>
               </View>
-            ) : backendUnavailable ? null : (
+            ) : backendUnavailable ? undefined : (
               <View style={styles.welcomeBubble}>
                 <Text style={styles.welcomeTitle}>Hola, soy Coach Myss</Text>
                 <Text style={styles.welcomeText}>
@@ -630,7 +630,7 @@ export default function CoachScreen() {
                   <Text style={styles.typingText}>Coach Myss está analizando…</Text>
                 </View>
               </View>
-            ) : null
+            ) : undefined
           }
         />
 

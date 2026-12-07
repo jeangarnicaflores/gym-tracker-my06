@@ -2,13 +2,18 @@ import { Tabs } from 'expo-router';
 import {
   Calendar,
   ClipboardPlus,
-  GlassWater,
+  Trophy,
   Home,
   User,
 } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export default function TabLayout() {
+  // Con edge-to-edge (SDK 58) la app se dibuja bajo la barra de navegacion
+  // de Android; se suma el inset para que los iconos no queden tapados.
+  const insets = useSafeAreaInsets();
+
   return (
     <Tabs
       screenOptions={{
@@ -19,9 +24,9 @@ export default function TabLayout() {
           borderTopWidth: 1,
           borderTopColor: '#e5e7eb',
           backgroundColor: '#fff',
-          minHeight: 62,
+          height: 62 + insets.bottom,
           paddingTop: 5,
-          paddingBottom: 5,
+          paddingBottom: 5 + insets.bottom,
         },
         tabBarLabelStyle: {
           fontSize: 10,
@@ -73,12 +78,12 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
-        name="vaso"
+        name="logros"
         options={{
-          title: 'Vaso',
+          title: 'Logros',
           tabBarIcon: ({ size, color }) => (
             <View style={styles.tabIconContainer}>
-              <GlassWater size={size} color={color} />
+              <Trophy size={size} color={color} />
               <View style={styles.newFeatureDot} />
             </View>
           ),
