@@ -13,6 +13,16 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
 import { CoachEntryButton } from '@/components/CoachEntryButton';
+import {
+  parseProfileWeightGoal,
+  WeightDashboard,
+} from '@/components/WeightDashboard';
+import { getChileDateString } from '@/lib/chileDate';
+import {
+  formatKg,
+  WEIGHT_GOALS,
+  type WeightGoal,
+} from '@/lib/weightTracking';
 
 type CuentaData = {
   rut: string | null;
@@ -36,6 +46,10 @@ export default function CuentaScreen() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [weightGoal, setWeightGoal] = useState<WeightGoal | null>(null);
+  const [formGoal, setFormGoal] = useState<WeightGoal | null>(null);
+  // Cambia para que el dashboard recargue los pesajes tras editar el perfil.
+  const [dashboardKey, setDashboardKey] = useState(0);
 
   useEffect(() => {
     if (user) {
@@ -99,7 +113,44 @@ export default function CuentaScreen() {
       altura_cm: toFormValue(nextData.altura_cm),
     });
 
+    // Consulta aparte: si la migracion de control de peso aun no se aplico,
+    // la columna no existe y no debe romper la carga del perfil.
+    const { data: goalRow } = await supabase
+      .from('profiles')
+      .select('weight_goal')
+      .eq('user_id', user.id)
+      .maybeSingle();
+    const goal = parseProfileWeightGoal(goalRow?.weight_goal);
+    setWeightGoal(goal);
+    setFormGoal(goal);
+
     setLoading(false);
+  };
+
+  const saveWeightGoal = async (goal: WeightGoal) => {
+    if (!user) return;
+    const previousGoal = weightGoal;
+    setWeightGoal(goal);
+    setFormGoal(goal);
+
+    const { error } = await supabase
+      .from('profiles')
+      .update({ weight_goal: goal })
+      .eq('user_id', user.id);
+
+    if (error) {
+      setWeightGoal(previousGoal);
+      setFormGoal(previousGoal);
+      Alert.alert('Error', 'No se pudo guardar tu objetivo.');
+    }
+  };
+
+  const handleWeightSaved = async (latestWeightKg: number) => {
+    setData((current) =>
+      current ? { ...current, peso_kg: latestWeightKg } : current
+    );
+    setForm((current) => ({ ...current, peso_kg: String(latestWeightKg) }));
+    await refreshUser();
   };
 
   const handleSave = async () => {
@@ -136,8 +187,28 @@ export default function CuentaScreen() {
     setSaving(false);
 
     if (error) {
-      Alert.alert('Error', 'No se pudo guardar la informacion.');
+      Alert.alert('Error', 'No se pudo guardar la información.');
       return;
+    }
+
+    // Si se cambio el peso a mano, queda tambien como pesaje de hoy para que
+    // el historial y el grafico sigan coherentes con el perfil.
+    if (
+      payload.peso_kg !== null &&
+      payload.peso_kg > 20 &&
+      payload.peso_kg < 350 &&
+      payload.peso_kg !== data?.peso_kg
+    ) {
+      const { error: logError } = await supabase.from('weight_logs').insert({
+        weight_kg: Math.round(payload.peso_kg * 10) / 10,
+        recorded_at: getChileDateString(),
+        note: 'Editado desde Mi cuenta',
+      });
+      if (!logError) setDashboardKey((current) => current + 1);
+    }
+
+    if (formGoal && formGoal !== weightGoal) {
+      await saveWeightGoal(formGoal);
     }
 
     setData({
@@ -164,6 +235,7 @@ export default function CuentaScreen() {
       peso_kg: toFormValue(data.peso_kg),
       altura_cm: toFormValue(data.altura_cm),
     });
+    setFormGoal(weightGoal);
     setEditing(false);
   };
 
@@ -179,7 +251,7 @@ export default function CuentaScreen() {
 
   const formatPeso = (peso: number | null) => {
     if (peso === null || peso === undefined) return '-';
-    return `${String(peso).replace('.', ',')} kg`;
+    return formatKg(Number(peso));
   };
 
   const formatAltura = (altura: number | null) => {
@@ -243,7 +315,11 @@ export default function CuentaScreen() {
         </View>
       </View>
 
-      <ScrollView style={styles.content}>
+      <ScrollView
+        style={styles.content}
+        contentContainerStyle={styles.contentInner}
+        keyboardShouldPersistTaps="handled"
+      >
         <View style={styles.card}>
           <InputRow
             label="Nombre"
@@ -301,11 +377,46 @@ export default function CuentaScreen() {
             editable={editing}
             keyboardType="numeric"
           />
+          {editing ? (
+            <View style={[styles.row, styles.lastRow]}>
+              <Text style={styles.label}>Objetivo</Text>
+              <View style={styles.goalChips}>
+                {WEIGHT_GOALS.map((item) => (
+                  <TouchableOpacity
+                    key={item.id}
+                    style={[
+                      styles.goalChip,
+                      formGoal === item.id && styles.goalChipActive,
+                    ]}
+                    onPress={() => setFormGoal(item.id)}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: formGoal === item.id }}
+                  >
+                    <Text
+                      style={[
+                        styles.goalChipText,
+                        formGoal === item.id && styles.goalChipTextActive,
+                      ]}
+                    >
+                      {item.label}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </View>
+          ) : null}
         </View>
 
-        <Text style={styles.note}>
-          Pronto podras llevar un seguimiento mas detallado de tu progreso.
-        </Text>
+        {user ? (
+          <WeightDashboard
+            key={dashboardKey}
+            userId={user.id}
+            goal={weightGoal}
+            profileWeight={data?.peso_kg ?? null}
+            onGoalChange={(goal) => void saveWeightGoal(goal)}
+            onWeightSaved={(weightKg) => void handleWeightSaved(weightKg)}
+          />
+        ) : null}
       </ScrollView>
     </SafeAreaView>
   );
@@ -415,21 +526,51 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingHorizontal: 20,
   },
+  contentInner: {
+    paddingBottom: 28,
+  },
   card: {
     backgroundColor: '#fff',
-    borderRadius: 12,
-    padding: 16,
-    marginTop: 20,
+    borderRadius: 16,
+    paddingHorizontal: 16,
+    paddingVertical: 6,
+    marginTop: 14,
     borderWidth: 1,
-    borderColor: '#e5e7eb',
+    borderColor: '#E2E8F0',
   },
   row: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: 10,
+    paddingVertical: 8,
     borderBottomWidth: 1,
     borderBottomColor: '#f3f4f6',
+  },
+  lastRow: {
+    borderBottomWidth: 0,
+  },
+  goalChips: {
+    flexDirection: 'row',
+    gap: 6,
+  },
+  goalChip: {
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  goalChipActive: {
+    borderColor: '#2B75F6',
+    backgroundColor: '#EAF2FF',
+  },
+  goalChipText: {
+    color: '#64748B',
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  goalChipTextActive: {
+    color: '#2B75F6',
   },
   label: {
     fontSize: 14,

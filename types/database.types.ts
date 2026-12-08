@@ -8,6 +8,7 @@ export interface Profile {
   sexo: string | null;
   peso_kg: number | null;
   altura_cm: number | null;
+  weight_goal?: 'lose' | 'maintain' | 'gain' | null;
   created_at: string;
 }
 
@@ -110,4 +111,13 @@ export interface CoachMessage {
   metadata: Record<string, unknown>;
   created_at: string;
   completed_at: string | null;
+}
+
+export interface WeightLogRow {
+  id: string;
+  user_id: string;
+  weight_kg: number;
+  recorded_at: string;
+  note: string | null;
+  created_at: string;
 }

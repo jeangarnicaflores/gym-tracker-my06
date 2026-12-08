@@ -51,6 +51,10 @@ import {
   saveTimerPresets,
   TimerPreset,
 } from '@/lib/timerPresets';
+import {
+  cancelTimerFinishedNotification,
+  scheduleTimerFinishedNotification,
+} from '@/lib/timerNotifications';
 
 type TimerMode = 'countdown' | 'stopwatch';
 
@@ -159,6 +163,8 @@ function WheelColumn({ label, values, value, onChange }: WheelColumnProps) {
 
 export function TimerExperience({ onClose }: { onClose?: () => void }) {
   const { user } = useAuth();
+  // La pestana y el modal tienen su propio temporizador y su propio aviso.
+  const notificationKey = onClose ? 'modal' : 'tab';
   const [mode, setMode] = useState<TimerMode>('countdown');
 
   const [customPresets, setCustomPresets] = useState<TimerPreset[]>([]);
@@ -242,8 +248,13 @@ export function TimerExperience({ onClose }: { onClose?: () => void }) {
       timerDeadlineRef.current = null;
       setTimerRunning(false);
       notifyCountdownComplete();
+      // Con la app abierta basta el aviso en pantalla; en segundo plano
+      // se deja la notificacion del sistema.
+      if (AppState.currentState === 'active') {
+        void cancelTimerFinishedNotification(notificationKey);
+      }
     }
-  }, [notifyCountdownComplete]);
+  }, [notificationKey, notifyCountdownComplete]);
 
   const syncStopwatch = useCallback(() => {
     const startedAtMs = stopwatchStartedAtRef.current;
@@ -262,11 +273,12 @@ export function TimerExperience({ onClose }: { onClose?: () => void }) {
 
   const resetCountdownToDuration = useCallback((durationSeconds: number) => {
     timerDeadlineRef.current = null;
+    void cancelTimerFinishedNotification(notificationKey);
     timerCompletionNotifiedRef.current = false;
     Vibration.cancel();
     setTimerRunning(false);
     setRemainingMs(durationSeconds * SECOND_MS);
-  }, []);
+  }, [notificationKey]);
 
   const selectTimerPreset = useCallback(
     (preset: TimerPreset) => {
@@ -281,6 +293,7 @@ export function TimerExperience({ onClose }: { onClose?: () => void }) {
     let cancelled = false;
 
     timerDeadlineRef.current = null;
+    void cancelTimerFinishedNotification(notificationKey);
     stopwatchStartedAtRef.current = null;
     stopwatchAccumulatedMsRef.current = 0;
     timerCompletionNotifiedRef.current = false;
@@ -312,7 +325,7 @@ export function TimerExperience({ onClose }: { onClose?: () => void }) {
     return () => {
       cancelled = true;
     };
-  }, [user?.id]);
+  }, [notificationKey, user?.id]);
 
   useEffect(() => {
     if (!timerRunning) {
@@ -357,8 +370,9 @@ export function TimerExperience({ onClose }: { onClose?: () => void }) {
   useEffect(
     () => () => {
       Vibration.cancel();
+      void cancelTimerFinishedNotification(notificationKey);
     },
-    []
+    [notificationKey]
   );
 
   const handleTimerToggle = () => {
@@ -369,6 +383,7 @@ export function TimerExperience({ onClose }: { onClose?: () => void }) {
           : getCountdownRemainingMs(timerDeadlineRef.current);
 
       timerDeadlineRef.current = null;
+      void cancelTimerFinishedNotification(notificationKey);
       setRemainingMs(nextRemainingMs);
       setTimerRunning(false);
 
@@ -385,7 +400,13 @@ export function TimerExperience({ onClose }: { onClose?: () => void }) {
         : selectedDurationSeconds * SECOND_MS;
 
     timerCompletionNotifiedRef.current = false;
-    timerDeadlineRef.current = Date.now() + durationMs;
+    const deadlineMs = Date.now() + durationMs;
+    timerDeadlineRef.current = deadlineMs;
+    void scheduleTimerFinishedNotification(
+      notificationKey,
+      deadlineMs,
+      allPresets.find((preset) => preset.id === selectedPresetId)?.name
+    );
     setRemainingMs(durationMs);
     setTimerRunning(true);
   };
