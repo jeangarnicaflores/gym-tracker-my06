@@ -3,6 +3,7 @@ import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useFrameworkReady } from '@/hooks/useFrameworkReady';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
+import { AppLockProvider } from '@/context/AppLockContext';
 import { ActiveWorkoutProvider } from '@/context/ActiveWorkoutContext';
 import { View, ActivityIndicator, StyleSheet } from 'react-native';
 
@@ -63,10 +64,12 @@ export default function RootLayout() {
 
   return (
     <AuthProvider>
-      <ActiveWorkoutProvider>
-        <RootLayoutNav />
-        <StatusBar style="dark" />
-      </ActiveWorkoutProvider>
+      <AppLockProvider>
+        <ActiveWorkoutProvider>
+          <RootLayoutNav />
+          <StatusBar style="dark" />
+        </ActiveWorkoutProvider>
+      </AppLockProvider>
     </AuthProvider>
   );
 }

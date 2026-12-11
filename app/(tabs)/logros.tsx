@@ -1,6 +1,7 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  BackHandler,
   Modal,
   Pressable,
   RefreshControl,
@@ -13,15 +14,30 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from 'expo-router';
-import { Trophy, X } from 'lucide-react-native';
+import {
+  BicepsFlexed,
+  ChevronLeft,
+  ChevronsUp,
+  Dumbbell,
+  Footprints,
+  Hand,
+  Layers,
+  Target,
+  Trophy,
+  X,
+  Zap,
+  type LucideIcon,
+} from 'lucide-react-native';
 import { CoachEntryButton } from '@/components/CoachEntryButton';
 import { Medal } from '@/components/Medal';
 import { useAuth } from '@/context/AuthContext';
 import { supabase } from '@/lib/supabase';
-import { EXERCISE_CATALOG } from '@/lib/exerciseCatalog';
 import { formatWeight } from '@/lib/workoutTracking';
 import {
+  ACHIEVEMENT_ALBUMS,
   computeAchievementProgress,
+  type AchievementAlbum,
+  type AchievementAlbumId,
   getStandardsSex,
   MEDAL_TIERS,
   TOTAL_MEDALS,
@@ -122,15 +138,39 @@ export default function LogrosScreen() {
       progress.filter((item) => item.unlockedCount > tierIndex).length
   );
 
-  const groups = useMemo(
-    () =>
-      EXERCISE_CATALOG.map((group) => ({
-        ...group,
-        items: progress.filter(
-          (item) => item.achievement.groupId === group.id
-        ),
-      })),
-    [progress]
+  const albums = useMemo<AlbumWithProgress[]>(() => {
+    const byId = new Map(
+      progress.map((item) => [item.achievement.exerciseId, item])
+    );
+    return ACHIEVEMENT_ALBUMS.map((album) => {
+      const items = album.exerciseIds
+        .map((exerciseId) => byId.get(exerciseId))
+        .filter((item): item is ExerciseProgress => item !== undefined);
+      return {
+        ...album,
+        items,
+        unlocked: items.reduce((total, item) => total + item.unlockedCount, 0),
+        total: items.length * MEDAL_TIERS.length,
+      };
+    });
+  }, [progress]);
+
+  const [openAlbumId, setOpenAlbumId] = useState<AchievementAlbumId | null>(null);
+  const openAlbum = albums.find((album) => album.id === openAlbumId) ?? null;
+
+  // El boton atras de Android vuelve a la grilla de albumes.
+  useEffect(() => {
+    if (!openAlbumId) return;
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      setOpenAlbumId(null);
+      return true;
+    });
+    return () => subscription.remove();
+  }, [openAlbumId]);
+
+  // Al salir de la pestaña se vuelve a la grilla.
+  useFocusEffect(
+    useCallback(() => () => setOpenAlbumId(null), [])
   );
 
   // Medallas del tamaño justo para que entren 5 por fila en cualquier pantalla.
@@ -145,6 +185,8 @@ export default function LogrosScreen() {
       </View>
 
       <ScrollView
+        // Cambiar de vista vuelve el scroll arriba.
+        key={openAlbumId ?? 'albums'}
         contentContainerStyle={styles.content}
         refreshControl={
           <RefreshControl
@@ -157,6 +199,17 @@ export default function LogrosScreen() {
           />
         }
       >
+        {openAlbum ? (
+          <AlbumDetail
+            album={openAlbum}
+            medalSize={medalSize}
+            onBack={() => setOpenAlbumId(null)}
+            onSelectMedal={(item, tierIndex) =>
+              setSelected({ progress: item, tierIndex })
+            }
+          />
+        ) : (
+        <>
         <View style={styles.summaryCard}>
           <View style={styles.summaryTop}>
             <View style={styles.trophyCircle}>
@@ -199,33 +252,173 @@ export default function LogrosScreen() {
           hacer una sola repetición al máximo. Niveles según los estándares de
           Strength Level para{' '}
           {standardsSex === 'mujer' ? 'mujeres' : 'hombres'}
-          {user?.sexo ? '' : ' (configura tu sexo en Mi cuenta)'}. Toca una
-          medalla para ver el detalle.
+          {user?.sexo ? '' : ' (configura tu sexo en Mi cuenta)'}. Toca un
+          álbum para ver sus medallas.
         </Text>
 
-        {groups.map((group) => (
-          <View key={group.id} style={styles.group}>
-            <View style={styles.groupHeader}>
-              <View style={[styles.groupDot, { backgroundColor: group.color }]} />
-              <Text style={styles.groupTitle}>{group.title}</Text>
-            </View>
-
-            {group.items.map((item) => (
-              <ExerciseCard
-                key={item.achievement.exerciseId}
-                progress={item}
-                medalSize={medalSize}
-                onSelectMedal={(tierIndex) =>
-                  setSelected({ progress: item, tierIndex })
-                }
-              />
-            ))}
-          </View>
-        ))}
+        <View style={styles.albumGrid}>
+          {albums.map((album) => (
+            <AlbumCard
+              key={album.id}
+              album={album}
+              onPress={() => setOpenAlbumId(album.id)}
+            />
+          ))}
+        </View>
+        </>
+        )}
       </ScrollView>
 
       <MedalDetailModal selected={selected} onClose={() => setSelected(null)} />
     </SafeAreaView>
+  );
+}
+
+type AlbumWithProgress = AchievementAlbum & {
+  items: ExerciseProgress[];
+  unlocked: number;
+  total: number;
+};
+
+const ALBUM_ICONS: Record<AchievementAlbumId, LucideIcon> = {
+  pecho: Dumbbell,
+  hombros: ChevronsUp,
+  triceps: Zap,
+  espalda: Layers,
+  biceps: BicepsFlexed,
+  antebrazo: Hand,
+  piernas: Footprints,
+  abdomen: Target,
+};
+
+/** Ejercicio del album con la medalla mas alta (para la portada). */
+const getBestItem = (items: ExerciseProgress[]) =>
+  items.reduce<ExerciseProgress | null>(
+    (best, item) =>
+      item.unlockedCount > (best?.unlockedCount ?? 0) ? item : best,
+    null
+  );
+
+function AlbumCard({
+  album,
+  onPress,
+}: {
+  album: AlbumWithProgress;
+  onPress: () => void;
+}) {
+  const Icon = ALBUM_ICONS[album.id];
+  const best = getBestItem(album.items);
+  const bestTier = best ? MEDAL_TIERS[best.unlockedCount - 1] : null;
+  const ratio = album.total > 0 ? album.unlocked / album.total : 0;
+
+  return (
+    <Pressable
+      style={({ pressed }) => [styles.albumCard, pressed && styles.albumPressed]}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`Álbum ${album.title}: ${album.unlocked} de ${album.total} medallas`}
+    >
+      <View style={[styles.albumCover, { backgroundColor: album.color }]}>
+        <View style={styles.albumIconCircle}>
+          <Icon size={22} color={album.color} strokeWidth={2.4} />
+        </View>
+        {best && bestTier ? (
+          <View style={styles.albumBestMedal}>
+            <Medal
+              exerciseId={best.achievement.exerciseId}
+              groupId={best.achievement.groupId}
+              tierId={bestTier.id}
+              unlocked
+              size={40}
+            />
+          </View>
+        ) : null}
+      </View>
+
+      <View style={styles.albumBody}>
+        <Text style={styles.albumTitle} numberOfLines={1}>
+          {album.title}
+        </Text>
+        <Text style={styles.albumMeta}>
+          {album.items.length} ejercicio{album.items.length === 1 ? '' : 's'}
+        </Text>
+
+        <View style={styles.albumBar}>
+          <View
+            style={[
+              styles.albumBarFill,
+              { width: `${ratio * 100}%`, backgroundColor: album.color },
+            ]}
+          />
+        </View>
+
+        <View style={styles.albumFooter}>
+          <Text style={styles.albumCount}>
+            {album.unlocked}
+            <Text style={styles.albumCountTotal}> / {album.total}</Text>
+          </Text>
+          <Text
+            style={[
+              styles.albumBestLabel,
+              bestTier && { color: TIER_TEXT_COLORS[bestTier.id] },
+            ]}
+            numberOfLines={1}
+          >
+            {bestTier ? bestTier.label : 'Sin medallas'}
+          </Text>
+        </View>
+      </View>
+    </Pressable>
+  );
+}
+
+function AlbumDetail({
+  album,
+  medalSize,
+  onBack,
+  onSelectMedal,
+}: {
+  album: AlbumWithProgress;
+  medalSize: number;
+  onBack: () => void;
+  onSelectMedal: (item: ExerciseProgress, tierIndex: number) => void;
+}) {
+  const Icon = ALBUM_ICONS[album.id];
+
+  return (
+    <View>
+      <TouchableOpacity
+        style={styles.backButton}
+        onPress={onBack}
+        accessibilityRole="button"
+        accessibilityLabel="Volver a los álbumes"
+      >
+        <ChevronLeft size={20} color="#2563eb" />
+        <Text style={styles.backText}>Álbumes</Text>
+      </TouchableOpacity>
+
+      <View style={[styles.albumHeader, { backgroundColor: album.color }]}>
+        <View style={styles.albumIconCircle}>
+          <Icon size={22} color={album.color} strokeWidth={2.4} />
+        </View>
+        <View style={styles.albumHeaderText}>
+          <Text style={styles.albumHeaderTitle}>{album.title}</Text>
+          <Text style={styles.albumHeaderMeta}>
+            {album.unlocked} de {album.total} medallas · {album.items.length}{' '}
+            ejercicio{album.items.length === 1 ? '' : 's'}
+          </Text>
+        </View>
+      </View>
+
+      {album.items.map((item) => (
+        <ExerciseCard
+          key={item.achievement.exerciseId}
+          progress={item}
+          medalSize={medalSize}
+          onSelectMedal={(tierIndex) => onSelectMedal(item, tierIndex)}
+        />
+      ))}
+    </View>
   );
 }
 
@@ -508,24 +701,126 @@ const styles = StyleSheet.create({
     lineHeight: 19,
     marginTop: 14,
   },
-  group: {
-    marginTop: 20,
+  albumGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    rowGap: 12,
+    marginTop: 16,
   },
-  groupHeader: {
+  albumCard: {
+    width: '48.5%',
+    backgroundColor: '#fff',
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#e5e7eb',
+    overflow: 'hidden',
+  },
+  albumPressed: {
+    opacity: 0.85,
+  },
+  albumCover: {
+    height: 74,
+    paddingHorizontal: 12,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    marginBottom: 10,
+    justifyContent: 'space-between',
   },
-  groupDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
+  albumIconCircle: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: '#fff',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  groupTitle: {
+  albumBestMedal: {
+    backgroundColor: 'rgba(255,255,255,0.25)',
+    borderRadius: 26,
+    padding: 3,
+  },
+  albumBody: {
+    padding: 12,
+  },
+  albumTitle: {
     color: '#111827',
-    fontSize: 17,
+    fontSize: 16,
+    fontWeight: '800',
+  },
+  albumMeta: {
+    color: '#6b7280',
+    fontSize: 12,
+    marginTop: 1,
+  },
+  albumBar: {
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#e5e7eb',
+    marginTop: 10,
+    overflow: 'hidden',
+  },
+  albumBarFill: {
+    height: '100%',
+    borderRadius: 3,
+  },
+  albumFooter: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    gap: 6,
+    marginTop: 6,
+  },
+  albumCount: {
+    color: '#111827',
+    fontSize: 15,
+    fontWeight: '800',
+  },
+  albumCountTotal: {
+    color: '#9ca3af',
+    fontSize: 12,
     fontWeight: '700',
+  },
+  albumBestLabel: {
+    flexShrink: 1,
+    color: '#9ca3af',
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  backButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 2,
+    paddingVertical: 6,
+    paddingRight: 10,
+    marginBottom: 8,
+  },
+  backText: {
+    color: '#2563eb',
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  albumHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    borderRadius: 16,
+    padding: 14,
+    marginBottom: 14,
+  },
+  albumHeaderText: {
+    flex: 1,
+  },
+  albumHeaderTitle: {
+    color: '#fff',
+    fontSize: 20,
+    fontWeight: '800',
+  },
+  albumHeaderMeta: {
+    color: 'rgba(255,255,255,0.9)',
+    fontSize: 13,
+    fontWeight: '600',
+    marginTop: 2,
   },
   card: {
     backgroundColor: '#fff',

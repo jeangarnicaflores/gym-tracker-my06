@@ -13,6 +13,8 @@ import {
   BicepsFlexed,
   Dumbbell,
   Footprints,
+  Hand,
+  Target,
   Lock,
   type LucideIcon,
 } from 'lucide-react-native';
@@ -49,6 +51,8 @@ const GROUP_ICONS: Record<ExerciseGroupId, LucideIcon> = {
   'chest-shoulders-triceps': Dumbbell,
   'back-biceps': BicepsFlexed,
   legs: Footprints,
+  forearms: Hand,
+  core: Target,
 };
 
 // Estrella de 5 puntas centrada en (cx, cy).

@@ -14,6 +14,7 @@ import {
 import { useRouter } from 'expo-router';
 import * as Linking from 'expo-linking';
 import { supabase } from '@/lib/supabase';
+import { PASSWORD_RULES_TEXT, validatePassword } from '@/lib/passwordPolicy';
 import { hydrateSessionFromUrl, parseAuthCallbackParams } from '@/lib/authRedirect';
 
 const getRecoveryErrorMessage = (value: unknown) => {
@@ -93,8 +94,9 @@ export default function UpdatePasswordScreen() {
       return;
     }
 
-    if (trimmedPassword.length < 6) {
-      setError('La nueva contrasena debe tener al menos 6 caracteres.');
+    const passwordError = validatePassword(trimmedPassword);
+    if (passwordError) {
+      setError(passwordError);
       return;
     }
 
@@ -165,8 +167,9 @@ export default function UpdatePasswordScreen() {
                   placeholderTextColor="#9ca3af"
                   secureTextEntry
                 />
+                <Text style={styles.passwordHint}>{PASSWORD_RULES_TEXT}</Text>
 
-                {error ? <Text style={styles.error}>{error}</Text> : null}
+                {error ?<Text style={styles.error}>{error}</Text> : null}
 
                 <TouchableOpacity
                   style={styles.primaryButton}
@@ -203,6 +206,11 @@ export default function UpdatePasswordScreen() {
 }
 
 const styles = StyleSheet.create({
+  passwordHint: {
+    fontSize: 12,
+    color: '#6b7280',
+    marginBottom: 8,
+  },
   container: {
     flex: 1,
     backgroundColor: '#f9fafb',

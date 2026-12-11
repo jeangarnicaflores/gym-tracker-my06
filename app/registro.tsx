@@ -18,12 +18,15 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChevronDown, ChevronLeft } from 'lucide-react-native';
 import { useAuth } from '@/context/AuthContext';
 import { supabase } from '@/lib/supabase';
+import { PASSWORD_RULES_TEXT, validatePassword } from '@/lib/passwordPolicy';
 
 type Availability = 'idle' | 'checking' | 'available' | 'taken';
 
 type AvailabilityResult = {
   emailTaken: boolean;
   rutTaken: boolean;
+  /** El servidor limito las consultas: no informa si estan usados. */
+  rateLimited: boolean;
 };
 
 // Consulta a Supabase si el correo o el RUT ya estan usados. Si la funcion
@@ -44,8 +47,12 @@ const fetchAvailability = async (params: {
   return {
     emailTaken: result.emailTaken === true,
     rutTaken: result.rutTaken === true,
+    rateLimited: result.rateLimited === true,
   };
 };
+
+const RATE_LIMITED_MESSAGE =
+  'Demasiados intentos desde esta conexión. Espera una hora e intenta otra vez.';
 
 const EMAIL_TAKEN_MESSAGE =
   'Este correo ya tiene una cuenta. Inicia sesión o recupera tu contraseña.';
@@ -58,7 +65,6 @@ const SEXO_OPTIONS = [
 ];
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const MIN_PASSWORD_LENGTH = 6;
 
 const cleanRut = (value: string) => value.replace(/[^0-9kK]/g, '').toUpperCase();
 
@@ -112,7 +118,7 @@ const formatSignUpError = (message?: string) => {
     return 'Ese correo ya tiene una cuenta. Inicia sesión o recupera tu contraseña.';
   }
   if (normalized.includes('password')) {
-    return `La contraseña debe tener al menos ${MIN_PASSWORD_LENGTH} caracteres.`;
+    return `La contraseña no cumple los requisitos. ${PASSWORD_RULES_TEXT}`;
   }
   if (normalized.includes('signups not allowed') || normalized.includes('signup is disabled')) {
     return 'El registro de cuentas está desactivado por ahora.';
@@ -154,7 +160,7 @@ export default function RegistroScreen() {
     setEmailStatus((current) =>
       current !== 'checking'
         ? current
-        : !result
+        : !result || result.rateLimited
           ? 'idle'
           : result.emailTaken
             ? 'taken'
@@ -169,7 +175,7 @@ export default function RegistroScreen() {
     setRutStatus((current) =>
       current !== 'checking'
         ? current
-        : !result
+        : !result || result.rateLimited
           ? 'idle'
           : result.rutTaken
             ? 'taken'
@@ -187,9 +193,8 @@ export default function RegistroScreen() {
 
   const validate = () => {
     if (!EMAIL_PATTERN.test(email.trim())) return 'Ingresa un correo válido.';
-    if (password.length < MIN_PASSWORD_LENGTH) {
-      return `La contraseña debe tener al menos ${MIN_PASSWORD_LENGTH} caracteres.`;
-    }
+    const passwordError = validatePassword(password);
+    if (passwordError) return passwordError;
     if (password !== confirmPassword) return 'Las contraseñas no coinciden.';
     if (!nombre.trim()) return 'Ingresa tu nombre completo.';
     if (!isValidRut(rut)) return 'El RUT no es válido. Revisa el dígito verificador.';
@@ -223,6 +228,11 @@ export default function RegistroScreen() {
       email,
       rut: cleanRut(rut),
     });
+    if (availability?.rateLimited) {
+      setLoading(false);
+      setError(RATE_LIMITED_MESSAGE);
+      return;
+    }
     if (availability?.emailTaken || availability?.rutTaken) {
       setLoading(false);
       if (availability.emailTaken) setEmailStatus('taken');
@@ -327,6 +337,7 @@ export default function RegistroScreen() {
             onToggle={() => setShowConfirm((value) => !value)}
             last
           />
+          <Text style={styles.passwordHint}>{PASSWORD_RULES_TEXT}</Text>
         </View>
 
         <View style={styles.card}>
@@ -518,6 +529,11 @@ function PasswordField({
 }
 
 const styles = StyleSheet.create({
+  passwordHint: {
+    fontSize: 12,
+    color: '#6b7280',
+    marginTop: 8,
+  },
   container: {
     flex: 1,
     backgroundColor: '#f9fafb',

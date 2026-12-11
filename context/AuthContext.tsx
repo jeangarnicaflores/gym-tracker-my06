@@ -1,5 +1,11 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
+import { AppState } from 'react-native';
 import { supabase } from '@/lib/supabase';
+import {
+  clearSessionActivity,
+  isSessionExpiredByInactivity,
+  markSessionActive,
+} from '@/lib/sessionInactivity';
 
 type ProfileRow = {
   email: string;
@@ -204,7 +210,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const init = async () => {
       try {
+        if (await isSessionExpiredByInactivity()) {
+          await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
+          await clearSessionActivity();
+        }
         await refreshUser();
+        await markSessionActive();
       } catch {
         await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
         setUser(null);
@@ -221,8 +232,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     );
 
+    // Cada vez que se vuelve a la app cuenta como actividad.
+    const appStateSubscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void markSessionActive();
+    });
+
     return () => {
       authListener.subscription.unsubscribe();
+      appStateSubscription.remove();
     };
   }, []);
 

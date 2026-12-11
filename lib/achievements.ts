@@ -54,6 +54,39 @@ export type ExerciseAchievement = {
   prensa-piernas -> sled-leg-press              curl-femoral-sentado -> seated-leg-curl
   extension-cuadriceps -> leg-extension         elevacion-talones-sentado -> seated-calf-raise
   abductores-maquina -> hip-abduction
+
+  Catalogo ampliado (consultado en diciembre de 2026):
+  press-banca-plano-barra -> bench-press        remo-bajo-polea -> seated-cable-row
+  cruce-poleas -> cable-fly                     pullover-polea-alta -> straight-arm-pulldown
+  press-inclinado-mancuernas -> incline-dumbbell-bench-press
+  aperturas-mancuernas-plano -> dumbbell-fly    remo-unilateral-mancuerna -> dumbbell-row
+  elevaciones-laterales-polea -> cable-lateral-raise
+  pajaros-maquina -> machine-reverse-fly        remo-barra-inclinado -> bent-over-row
+  press-militar-sentado-mancuernas -> seated-dumbbell-shoulder-press
+  elevaciones-laterales-mancuernas -> dumbbell-lateral-raise
+  extension-triceps-cabeza-polea -> cable-overhead-tricep-extension
+  fondos-maquina -> seated-dip-machine          curl-biceps-polea-baja -> cable-bicep-curl
+  extension-triceps-maquina -> machine-tricep-extension
+  press-frances-barra-z -> skull-crusher        curl-polea-alta -> overhead-cable-curl
+  copa-triceps-mancuerna -> seated-dumbbell-tricep-extension
+  curl-barra-z -> ez-bar-curl                   curl-alterno-mancuernas -> dumbbell-curl
+  curl-muneca-supino -> dumbbell-wrist-curl     extension-muneca-prono -> dumbbell-reverse-wrist-curl
+  curl-invertido-barra-z -> reverse-barbell-curl
+  sentadilla-smith -> smith-machine-squat       curl-femoral-acostado -> lying-leg-curl
+  aductores-maquina -> hip-adduction            sentadilla-bulgara -> dumbbell-bulgarian-split-squat
+  peso-muerto-rumano -> romanian-deadlift       estocadas-mancuernas -> dumbbell-lunge
+  crunch-polea-cuerda -> cable-crunch
+
+  Sin version exacta en el sitio; se usa el movimiento mas parecido:
+  press-inclinado-maquina -> chest-press        press-declinado-maquina -> decline-bench-press
+  elevaciones-frontales-polea -> front-raise    curl-muneca-polea -> wrist-curl
+  curl-invertido-polea -> reverse-curl
+
+  Los ejercicios con mancuerna usan el peso de UNA mancuerna, como en el sitio.
+  Sin medalla (por tiempo, peso corporal o sin estandar publicado): plancha,
+  abdominales bicicleta, elevacion de piernas, giros rusos, paseo del
+  granjero, crunch en maquina, curl de muneca lateral y extension de triceps
+  unilateral en polea.
 */
 export const EXERCISE_ACHIEVEMENTS: readonly ExerciseAchievement[] = [
   { exerciseId: 'press-pecho-maquina', name: 'Press de pecho en máquina', groupId: 'chest-shoulders-triceps', thresholdsKg: { hombre: [34, 56, 86, 121, 161], mujer: [11, 22, 37, 57, 79] } },
@@ -71,9 +104,149 @@ export const EXERCISE_ACHIEVEMENTS: readonly ExerciseAchievement[] = [
   { exerciseId: 'curl-femoral-sentado', name: 'Curl femoral sentado', groupId: 'legs', thresholdsKg: { hombre: [35, 55, 80, 110, 143], mujer: [20, 32, 49, 69, 92] } },
   { exerciseId: 'elevacion-talones-sentado', name: 'Elevación de talones sentado', groupId: 'legs', thresholdsKg: { hombre: [28, 54, 91, 137, 190], mujer: [15, 35, 66, 106, 154] } },
   { exerciseId: 'abductores-maquina', name: 'Abductores en máquina', groupId: 'legs', thresholdsKg: { hombre: [34, 59, 92, 132, 178], mujer: [27, 46, 71, 102, 136] } },
+  // Catalogo ampliado: pecho
+  { exerciseId: 'press-banca-plano-barra', name: 'Press de banca con barra', groupId: 'chest-shoulders-triceps', thresholdsKg: { hombre: [49, 70, 96, 127, 160], mujer: [19, 33, 51, 72, 97] } },
+  { exerciseId: 'press-inclinado-maquina', name: 'Press inclinado en máquina', groupId: 'chest-shoulders-triceps', thresholdsKg: { hombre: [34, 56, 86, 121, 161], mujer: [11, 22, 37, 57, 79] } },
+  { exerciseId: 'cruce-poleas', name: 'Cruce de poleas', groupId: 'chest-shoulders-triceps', thresholdsKg: { hombre: [7, 18, 35, 57, 84], mujer: [4, 10, 19, 31, 45] } },
+  { exerciseId: 'press-declinado-maquina', name: 'Press declinado en máquina', groupId: 'chest-shoulders-triceps', thresholdsKg: { hombre: [52, 76, 105, 140, 178], mujer: [20, 35, 54, 79, 106] } },
+  { exerciseId: 'press-inclinado-mancuernas', name: 'Press inclinado con mancuernas', groupId: 'chest-shoulders-triceps', thresholdsKg: { hombre: [19, 27, 38, 50, 64], mujer: [8, 13, 20, 28, 38] } },
+  { exerciseId: 'aperturas-mancuernas-plano', name: 'Aperturas con mancuernas', groupId: 'chest-shoulders-triceps', thresholdsKg: { hombre: [7, 14, 23, 34, 48], mujer: [4, 7, 12, 18, 24] } },
+  // Hombros
+  { exerciseId: 'elevaciones-laterales-polea', name: 'Elevaciones laterales en polea', groupId: 'chest-shoulders-triceps', thresholdsKg: { hombre: [3, 8, 15, 26, 39], mujer: [2, 6, 11, 18, 26] } },
+  { exerciseId: 'pajaros-maquina', name: 'Pájaros en máquina', groupId: 'chest-shoulders-triceps', thresholdsKg: { hombre: [25, 42, 64, 90, 120], mujer: [11, 19, 30, 44, 59] } },
+  { exerciseId: 'elevaciones-frontales-polea', name: 'Elevaciones frontales en polea', groupId: 'chest-shoulders-triceps', thresholdsKg: { hombre: [4, 9, 17, 27, 39], mujer: [3, 6, 9, 14, 20] } },
+  { exerciseId: 'press-militar-sentado-mancuernas', name: 'Press militar con mancuernas', groupId: 'chest-shoulders-triceps', thresholdsKg: { hombre: [15, 23, 32, 43, 55], mujer: [8, 12, 17, 23, 30] } },
+  { exerciseId: 'elevaciones-laterales-mancuernas', name: 'Elevaciones laterales con mancuernas', groupId: 'chest-shoulders-triceps', thresholdsKg: { hombre: [4, 9, 16, 24, 34], mujer: [3, 6, 9, 13, 18] } },
+  // Triceps
+  { exerciseId: 'extension-triceps-cabeza-polea', name: 'Extensión sobre la cabeza en polea', groupId: 'chest-shoulders-triceps', thresholdsKg: { hombre: [12, 24, 41, 62, 86], mujer: [6, 12, 22, 34, 47] } },
+  { exerciseId: 'fondos-maquina', name: 'Fondos en máquina', groupId: 'chest-shoulders-triceps', thresholdsKg: { hombre: [50, 76, 109, 148, 190], mujer: [26, 41, 60, 82, 107] } },
+  { exerciseId: 'extension-triceps-maquina', name: 'Extensión de tríceps en máquina', groupId: 'chest-shoulders-triceps', thresholdsKg: { hombre: [29, 47, 71, 101, 134], mujer: [15, 26, 41, 60, 81] } },
+  { exerciseId: 'press-frances-barra-z', name: 'Press francés con barra Z', groupId: 'chest-shoulders-triceps', thresholdsKg: { hombre: [17, 28, 42, 59, 78], mujer: [7, 13, 21, 31, 42] } },
+  { exerciseId: 'copa-triceps-mancuerna', name: 'Copa de tríceps con mancuerna', groupId: 'chest-shoulders-triceps', thresholdsKg: { hombre: [11, 20, 31, 45, 60], mujer: [6, 10, 16, 23, 30] } },
+  // Espalda
+  { exerciseId: 'remo-bajo-polea', name: 'Remo bajo en polea', groupId: 'back-biceps', thresholdsKg: { hombre: [41, 60, 84, 112, 142], mujer: [22, 33, 48, 65, 84] } },
+  { exerciseId: 'pullover-polea-alta', name: 'Pull-over en polea alta', groupId: 'back-biceps', thresholdsKg: { hombre: [18, 32, 52, 77, 105], mujer: [11, 19, 31, 45, 60] } },
+  { exerciseId: 'remo-unilateral-mancuerna', name: 'Remo con mancuerna (serrucho)', groupId: 'back-biceps', thresholdsKg: { hombre: [17, 27, 42, 59, 78], mujer: [9, 14, 22, 30, 40] } },
+  { exerciseId: 'remo-barra-inclinado', name: 'Remo con barra', groupId: 'back-biceps', thresholdsKg: { hombre: [43, 62, 87, 116, 147], mujer: [18, 30, 44, 62, 82] } },
+  // Biceps
+  { exerciseId: 'curl-biceps-polea-baja', name: 'Curl de bíceps en polea baja', groupId: 'back-biceps', thresholdsKg: { hombre: [17, 31, 49, 71, 97], mujer: [8, 15, 25, 38, 53] } },
+  { exerciseId: 'curl-polea-alta', name: 'Curl en polea alta', groupId: 'back-biceps', thresholdsKg: { hombre: [7, 18, 35, 57, 83], mujer: [2, 8, 19, 35, 53] } },
+  { exerciseId: 'curl-barra-z', name: 'Curl con barra Z', groupId: 'back-biceps', thresholdsKg: { hombre: [22, 33, 45, 60, 76], mujer: [11, 18, 27, 37, 49] } },
+  { exerciseId: 'curl-alterno-mancuernas', name: 'Curl alterno con mancuernas', groupId: 'back-biceps', thresholdsKg: { hombre: [7, 13, 21, 31, 42], mujer: [4, 7, 12, 18, 25] } },
+  // Antebrazo
+  { exerciseId: 'curl-muneca-supino', name: 'Curl de muñeca (supino)', groupId: 'forearms', thresholdsKg: { hombre: [6, 14, 25, 40, 57], mujer: [3, 8, 15, 25, 37] } },
+  { exerciseId: 'extension-muneca-prono', name: 'Extensión de muñeca (prono)', groupId: 'forearms', thresholdsKg: { hombre: [2, 7, 16, 28, 42], mujer: [2, 5, 11, 18, 27] } },
+  { exerciseId: 'curl-muneca-polea', name: 'Curl de muñeca en polea', groupId: 'forearms', thresholdsKg: { hombre: [6, 19, 41, 71, 109], mujer: [1, 9, 24, 46, 74] } },
+  { exerciseId: 'curl-invertido-polea', name: 'Curl invertido en polea', groupId: 'forearms', thresholdsKg: { hombre: [13, 24, 38, 56, 77], mujer: [7, 13, 22, 32, 44] } },
+  { exerciseId: 'curl-invertido-barra-z', name: 'Curl invertido con barra Z', groupId: 'forearms', thresholdsKg: { hombre: [13, 24, 38, 56, 77], mujer: [7, 13, 22, 32, 44] } },
+  // Piernas
+  { exerciseId: 'sentadilla-smith', name: 'Sentadilla en Smith', groupId: 'legs', thresholdsKg: { hombre: [48, 76, 112, 154, 202], mujer: [22, 39, 62, 90, 122] } },
+  { exerciseId: 'curl-femoral-acostado', name: 'Curl femoral acostado', groupId: 'legs', thresholdsKg: { hombre: [26, 43, 63, 89, 116], mujer: [15, 25, 37, 53, 70] } },
+  { exerciseId: 'aductores-maquina', name: 'Aductores en máquina', groupId: 'legs', thresholdsKg: { hombre: [38, 64, 99, 142, 190], mujer: [23, 42, 67, 98, 133] } },
+  { exerciseId: 'sentadilla-bulgara', name: 'Sentadilla búlgara', groupId: 'legs', thresholdsKg: { hombre: [11, 20, 31, 46, 62], mujer: [7, 13, 20, 30, 41] } },
+  { exerciseId: 'peso-muerto-rumano', name: 'Peso muerto rumano', groupId: 'legs', thresholdsKg: { hombre: [58, 87, 122, 164, 210], mujer: [31, 48, 68, 93, 120] } },
+  { exerciseId: 'estocadas-mancuernas', name: 'Estocadas con mancuernas', groupId: 'legs', thresholdsKg: { hombre: [8, 17, 28, 44, 61], mujer: [6, 11, 19, 28, 39] } },
+  // Abdomen
+  { exerciseId: 'crunch-polea-cuerda', name: 'Crunch en polea con cuerda', groupId: 'core', thresholdsKg: { hombre: [23, 41, 65, 95, 128], mujer: [16, 29, 48, 72, 98] } },
 ];
 
 export const TOTAL_MEDALS = EXERCISE_ACHIEVEMENTS.length * MEDAL_TIERS.length;
+
+export type AchievementAlbumId =
+  | 'pecho'
+  | 'hombros'
+  | 'triceps'
+  | 'espalda'
+  | 'biceps'
+  | 'antebrazo'
+  | 'piernas'
+  | 'abdomen';
+
+export type AchievementAlbum = {
+  id: AchievementAlbumId;
+  title: string;
+  color: string;
+  exerciseIds: readonly string[];
+};
+
+/** Albumes de la coleccion: una pagina por grupo muscular. */
+export const ACHIEVEMENT_ALBUMS: readonly AchievementAlbum[] = [
+  {
+    id: 'pecho',
+    title: 'Pecho',
+    color: '#3b82f6',
+    exerciseIds: [
+      'press-pecho-maquina', 'pec-fly', 'press-superior-barra',
+      'press-banca-plano-barra', 'press-inclinado-maquina', 'cruce-poleas',
+      'press-declinado-maquina', 'press-inclinado-mancuernas',
+      'aperturas-mancuernas-plano',
+    ],
+  },
+  {
+    id: 'hombros',
+    title: 'Hombros',
+    color: '#0ea5e9',
+    exerciseIds: [
+      'press-hombros-maquina', 'elevaciones-laterales-polea', 'pajaros-maquina',
+      'elevaciones-frontales-polea', 'press-militar-sentado-mancuernas',
+      'elevaciones-laterales-mancuernas',
+    ],
+  },
+  {
+    id: 'triceps',
+    title: 'Tríceps',
+    color: '#6366f1',
+    exerciseIds: [
+      'triceps-polea', 'extension-triceps-cabeza-polea', 'fondos-maquina',
+      'extension-triceps-maquina', 'press-frances-barra-z',
+      'copa-triceps-mancuerna',
+    ],
+  },
+  {
+    id: 'espalda',
+    title: 'Espalda',
+    color: '#10b981',
+    exerciseIds: [
+      'jalon-pecho', 'remo-maquina-palanca', 'face-pull', 'remo-bajo-polea',
+      'pullover-polea-alta', 'remo-unilateral-mancuerna', 'remo-barra-inclinado',
+    ],
+  },
+  {
+    id: 'biceps',
+    title: 'Bíceps',
+    color: '#14b8a6',
+    exerciseIds: [
+      'curl-biceps-maquina', 'curl-martillo-polea', 'curl-biceps-polea-baja',
+      'curl-polea-alta', 'curl-barra-z', 'curl-alterno-mancuernas',
+    ],
+  },
+  {
+    id: 'antebrazo',
+    title: 'Antebrazo',
+    color: '#8b5cf6',
+    exerciseIds: [
+      'curl-muneca-supino', 'extension-muneca-prono', 'curl-muneca-polea',
+      'curl-invertido-polea', 'curl-invertido-barra-z',
+    ],
+  },
+  {
+    id: 'piernas',
+    title: 'Piernas',
+    color: '#f59e0b',
+    exerciseIds: [
+      'prensa-piernas', 'extension-cuadriceps', 'curl-femoral-sentado',
+      'elevacion-talones-sentado', 'abductores-maquina', 'sentadilla-smith',
+      'curl-femoral-acostado', 'aductores-maquina', 'sentadilla-bulgara',
+      'peso-muerto-rumano', 'estocadas-mancuernas',
+    ],
+  },
+  {
+    id: 'abdomen',
+    title: 'Abdomen',
+    color: '#ef4444',
+    exerciseIds: ['crunch-polea-cuerda'],
+  },
+];
 
 /** Tabla a usar segun el sexo del perfil; sin dato se usa la de hombres. */
 export const getStandardsSex = (sexo?: string | null): StandardsSex =>
@@ -168,9 +341,9 @@ export type ExerciseProgress = {
   sus medallas. La comparacion ignora mayusculas, tildes y simbolos, asi que
   "Jalon al Pecho" ya coincide con "Jalón al pecho" sin estar aqui.
 
-  Quedan fuera a proposito los ejercicios con barra libre o mancuerna que no
-  tienen equivalente en el catalogo (press de banca, curl con barra Z, peso
-  muerto, etc.): sus estandares de fuerza son distintos.
+  Quedan fuera a proposito los movimientos ambiguos ("Curl de Bíceps",
+  "Sentadillas", "Peso Muerto" convencional): no se sabe con que equipo se
+  hicieron y sus estandares de fuerza son distintos.
 */
 const EXERCISE_NAME_ALIASES: Record<string, string> = {
   // Pecho / hombro / triceps
@@ -198,6 +371,32 @@ const EXERCISE_NAME_ALIASES: Record<string, string> = {
   'Elevación de Pantorrillas': 'elevacion-talones-sentado',
   'Elevación de Talones': 'elevacion-talones-sentado',
   'Abducción de Cadera': 'abductores-maquina',
+  // Catalogo ampliado
+  'Press de Banca': 'press-banca-plano-barra',
+  'Press de Banca Plano': 'press-banca-plano-barra',
+  'Press de Banca (Mancuerna o Barra)': 'press-banca-plano-barra',
+  'Cruce de Poleas': 'cruce-poleas',
+  'Cable Fly': 'cruce-poleas',
+  'Elevaciones Laterales': 'elevaciones-laterales-mancuernas',
+  'Press Militar con Mancuernas': 'press-militar-sentado-mancuernas',
+  'Press Francés': 'press-frances-barra-z',
+  'Rompecráneos': 'press-frances-barra-z',
+  'Remo Bajo': 'remo-bajo-polea',
+  'Remo Sentado en Polea': 'remo-bajo-polea',
+  'Remo con Barra': 'remo-barra-inclinado',
+  'Remo con Mancuerna': 'remo-unilateral-mancuerna',
+  'Serrucho': 'remo-unilateral-mancuerna',
+  'Curl con Barra Z': 'curl-barra-z',
+  'Curl Alterno': 'curl-alterno-mancuernas',
+  'Peso Muerto Rumano': 'peso-muerto-rumano',
+  'Sentadilla Búlgara': 'sentadilla-bulgara',
+  'Estocadas': 'estocadas-mancuernas',
+  'Zancadas': 'estocadas-mancuernas',
+  'Curl Femoral Acostado': 'curl-femoral-acostado',
+  'Aductores': 'aductores-maquina',
+  'Aducción de Cadera': 'aductores-maquina',
+  'Crunch en Polea': 'crunch-polea-cuerda',
+  'Abdominales Crunch en polea': 'crunch-polea-cuerda',
 };
 
 const ALIAS_BY_NORMALIZED_NAME = new Map(

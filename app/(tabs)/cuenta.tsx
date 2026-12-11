@@ -13,6 +13,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
 import { CoachEntryButton } from '@/components/CoachEntryButton';
+import { SecurityCard } from '@/components/SecurityCard';
 import {
   parseProfileWeightGoal,
   WeightDashboard,
@@ -417,6 +418,8 @@ export default function CuentaScreen() {
             onWeightSaved={(weightKg) => void handleWeightSaved(weightKg)}
           />
         ) : null}
+
+        <SecurityCard />
       </ScrollView>
     </SafeAreaView>
   );

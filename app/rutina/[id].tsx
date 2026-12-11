@@ -29,6 +29,7 @@ import { CoachEntryButton } from '@/components/CoachEntryButton';
 import { TimerEntryButton } from '@/components/TimerEntryButton';
 import { ExerciseDetailModal } from '@/components/ExerciseVisuals';
 import { findCatalogExerciseByName } from '@/lib/exerciseCatalog';
+import { resolveExerciseImageSource } from '@/lib/exerciseImages';
 import { useActiveWorkout } from '@/context/ActiveWorkoutContext';
 import {
   ArrowLeft,
@@ -172,6 +173,14 @@ const resolveExerciseImage = (
     const normalizedFromName =
       LOCAL_EXERCISE_IMAGES_NORMALIZED[normalizeImageKey(nombre)];
     if (normalizedFromName) return normalizedFromName;
+  }
+
+  // Imagenes del catalogo compartido (incluye el catalogo ampliado).
+  const sharedFromUrl = resolveExerciseImageSource(imagenUrl);
+  if (sharedFromUrl) return sharedFromUrl;
+  if (nombre) {
+    const catalogImage = findCatalogExerciseByName(nombre)?.imageUrl;
+    if (catalogImage) return resolveExerciseImageSource(catalogImage);
   }
 
   return null;

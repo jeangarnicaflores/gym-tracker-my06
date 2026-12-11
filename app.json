@@ -2,7 +2,7 @@
   "expo": {
     "name": "Tracker-Myss",
     "slug": "bolt-expo-nativewind",
-    "version": "1.2.0",
+    "version": "1.3.0",
     "orientation": "portrait",
     "icon": "./assets/images/gymtracker-logo-mayisus.png",
     "scheme": "myapp",
@@ -12,8 +12,9 @@
     },
     "android": {
       "package": "com.mario.tracker.my06",
-      "versionCode": 3,
+      "versionCode": 4,
       "softwareKeyboardLayoutMode": "resize",
+      "allowBackup": false,
       "permissions": [
         "android.permission.SCHEDULE_EXACT_ALARM",
         "android.permission.USE_EXACT_ALARM"
@@ -31,9 +32,19 @@
       [
         "expo-notifications",
         {
-          "sounds": ["./assets/sounds/timer_done.wav"]
+          "sounds": [
+            "./assets/sounds/timer_done.wav"
+          ]
         }
-      ]
+      ],
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Tracker-Myss usa Face ID para proteger tus datos."
+        }
+      ],
+      "expo-secure-store",
+      "expo-status-bar"
     ],
     "experiments": {
       "typedRoutes": true
