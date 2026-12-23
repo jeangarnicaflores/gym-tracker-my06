@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useFrameworkReady } from '@/hooks/useFrameworkReady';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { AppLockProvider } from '@/context/AppLockContext';
@@ -63,18 +64,24 @@ export default function RootLayout() {
   useFrameworkReady();
 
   return (
-    <AuthProvider>
-      <AppLockProvider>
-        <ActiveWorkoutProvider>
-          <RootLayoutNav />
-          <StatusBar style="dark" />
-        </ActiveWorkoutProvider>
-      </AppLockProvider>
-    </AuthProvider>
+    // Necesario para los gestos de arrastre (react-native-gesture-handler).
+    <GestureHandlerRootView style={styles.root}>
+      <AuthProvider>
+        <AppLockProvider>
+          <ActiveWorkoutProvider>
+            <RootLayoutNav />
+            <StatusBar style="dark" />
+          </ActiveWorkoutProvider>
+        </AppLockProvider>
+      </AuthProvider>
+    </GestureHandlerRootView>
   );
 }
 
 const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+  },
   loadingContainer: {
     flex: 1,
     justifyContent: 'center',

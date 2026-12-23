@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -15,6 +15,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ArrowLeft, Check, Plus, Save, X } from 'lucide-react-native';
 import { CoachEntryButton } from '@/components/CoachEntryButton';
+import { ReorderableList } from '@/components/ReorderableList';
 import {
   ExerciseDetailModal,
   ExerciseThumbnail,
@@ -163,6 +164,25 @@ export default function EditRoutineScreen() {
     [exercises]
   );
 
+  const [dragging, setDragging] = useState(false);
+  const lastDragEndRef = useRef(0);
+
+  const handleDragStateChange = useCallback((active: boolean) => {
+    setDragging(active);
+    if (!active) lastDragEndRef.current = Date.now();
+  }, []);
+
+  /** Mueve un ejercicio a otra posicion; el orden se guarda al guardar. */
+  const moveExercise = useCallback((fromIndex: number, toIndex: number) => {
+    setExercises((current) => {
+      if (fromIndex < 0 || fromIndex >= current.length) return current;
+      const next = current.slice();
+      const [moved] = next.splice(fromIndex, 1);
+      next.splice(Math.max(0, Math.min(toIndex, next.length)), 0, moved);
+      return next;
+    });
+  }, []);
+
   const removeExercise = (key: string) => {
     if (saving) return;
     setExercises((current) => current.filter((exercise) => exercise.key !== key));
@@ -277,6 +297,7 @@ export default function EditRoutineScreen() {
           contentContainerStyle={styles.contentContainer}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
+          scrollEnabled={!dragging}
         >
           <Text style={styles.inputLabel}>Nombre de la rutina</Text>
           <TextInput
@@ -290,12 +311,25 @@ export default function EditRoutineScreen() {
           />
 
           <Text style={styles.sectionHeading}>Ejercicios incluidos</Text>
-          <View style={styles.selectedList}>
-            {exercises.map((exercise) => (
+          {exercises.length > 1 ? (
+            <Text style={styles.reorderHint}>
+              Mantén presionado un ejercicio y arrástralo para cambiar el orden.
+            </Text>
+          ) : null}
+          <ReorderableList
+            items={exercises}
+            keyExtractor={(exercise) => exercise.key}
+            gap={10}
+            onReorder={moveExercise}
+            onDragStateChange={handleDragStateChange}
+            renderItem={(exercise) => (
               <TouchableOpacity
-                key={exercise.key}
                 style={styles.selectedCard}
-                onPress={() => setDetailExercise(exercise)}
+                onPress={() => {
+                  // Al soltar un arrastre no se abre el detalle.
+                  if (Date.now() - lastDragEndRef.current < 400) return;
+                  setDetailExercise(exercise);
+                }}
                 activeOpacity={0.84}
               >
                 <ExerciseThumbnail imageUrl={exercise.imageUrl} name={exercise.name} />
@@ -316,8 +350,8 @@ export default function EditRoutineScreen() {
                   <X size={19} color="#dc2626" strokeWidth={2.5} />
                 </TouchableOpacity>
               </TouchableOpacity>
-            ))}
-          </View>
+            )}
+          />
 
           <TouchableOpacity
             style={styles.addAnotherButton}
@@ -489,7 +523,7 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: '700',
   },
-  selectedList: { gap: 10 },
+  reorderHint: { color: '#6b7280', fontSize: 13, marginTop: -4, marginBottom: 10 },
   selectedCard: {
     minHeight: 76,
     padding: 12,
