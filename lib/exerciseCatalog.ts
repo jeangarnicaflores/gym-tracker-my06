@@ -247,7 +247,7 @@ const BASE_EXERCISE_CATALOG: BaseGroup[] = [
         suggestedSets: 4,
         reps: '10-12',
         imageUrl:
-          'assets/images/Rutina A usuario1/Press de pecho en máquina.png',
+          'assets/images/rutinas/Press de pecho en máquina.png',
       },
       {
         id: 'pec-fly',
@@ -255,7 +255,7 @@ const BASE_EXERCISE_CATALOG: BaseGroup[] = [
         name: 'Pec Fly (Mariposa)',
         suggestedSets: 3,
         reps: '12-15',
-        imageUrl: 'assets/images/Rutina A usuario1/Pec Fly (Mariposa).png',
+        imageUrl: 'assets/images/rutinas/Pec Fly (Mariposa).png',
       },
       {
         id: 'press-hombros-maquina',
@@ -264,7 +264,7 @@ const BASE_EXERCISE_CATALOG: BaseGroup[] = [
         suggestedSets: 4,
         reps: '10-12',
         imageUrl:
-          'assets/images/Rutina A usuario1/Press de hombros en máquina.png',
+          'assets/images/rutinas/Press de hombros en máquina.png',
       },
       {
         id: 'press-superior-barra',
@@ -273,7 +273,7 @@ const BASE_EXERCISE_CATALOG: BaseGroup[] = [
         suggestedSets: 3,
         reps: '10-12',
         imageUrl:
-          'assets/images/Rutina A usuario1/Press superior con barra.png',
+          'assets/images/rutinas/Press superior con barra.png',
       },
       {
         id: 'triceps-polea',
@@ -281,7 +281,7 @@ const BASE_EXERCISE_CATALOG: BaseGroup[] = [
         name: 'Tríceps en polea',
         suggestedSets: 3,
         reps: '12-15',
-        imageUrl: 'assets/images/Rutina A usuario1/Tríceps en polea.png',
+        imageUrl: 'assets/images/rutinas/Tríceps en polea.png',
       },
       ...CHEST_SHOULDERS_TRICEPS_EXTRA,
     ],
@@ -297,7 +297,7 @@ const BASE_EXERCISE_CATALOG: BaseGroup[] = [
         name: 'Jalón al pecho',
         suggestedSets: 4,
         reps: '10-12',
-        imageUrl: 'assets/images/Rutina B usuario1/Jalón al pecho.png',
+        imageUrl: 'assets/images/rutinas/Jalón al pecho.png',
       },
       {
         id: 'remo-maquina-palanca',
@@ -306,7 +306,7 @@ const BASE_EXERCISE_CATALOG: BaseGroup[] = [
         suggestedSets: 4,
         reps: '10-12',
         imageUrl:
-          'assets/images/Rutina B usuario1/Remo en máquina con palanca.png',
+          'assets/images/rutinas/Remo en máquina con palanca.png',
       },
       {
         id: 'face-pull',
@@ -314,7 +314,7 @@ const BASE_EXERCISE_CATALOG: BaseGroup[] = [
         name: 'Face Pull',
         suggestedSets: 3,
         reps: '12-15',
-        imageUrl: 'assets/images/Rutina B usuario1/Face Pull.png',
+        imageUrl: 'assets/images/rutinas/Face Pull.png',
       },
       {
         id: 'curl-biceps-maquina',
@@ -323,7 +323,7 @@ const BASE_EXERCISE_CATALOG: BaseGroup[] = [
         suggestedSets: 3,
         reps: '10-12',
         imageUrl:
-          'assets/images/Rutina B usuario1/Curl de bíceps en máquina.png',
+          'assets/images/rutinas/Curl de bíceps en máquina.png',
       },
       {
         id: 'curl-martillo-polea',
@@ -332,7 +332,7 @@ const BASE_EXERCISE_CATALOG: BaseGroup[] = [
         suggestedSets: 3,
         reps: '10-12',
         imageUrl:
-          'assets/images/Rutina B usuario1/Curl martillo en polea.png',
+          'assets/images/rutinas/Curl martillo en polea.png',
       },
       ...BACK_BICEPS_EXTRA,
     ],
@@ -348,7 +348,7 @@ const BASE_EXERCISE_CATALOG: BaseGroup[] = [
         name: 'Prensa de piernas',
         suggestedSets: 4,
         reps: '10-15',
-        imageUrl: 'assets/images/Rutina C usuario1/Prensa de piernas.png',
+        imageUrl: 'assets/images/rutinas/Prensa de piernas.png',
       },
       {
         id: 'extension-cuadriceps',
@@ -357,7 +357,7 @@ const BASE_EXERCISE_CATALOG: BaseGroup[] = [
         suggestedSets: 3,
         reps: '12-15',
         imageUrl:
-          'assets/images/Rutina C usuario1/Extensión de cuádriceps.png',
+          'assets/images/rutinas/Extensión de cuádriceps.png',
       },
       {
         id: 'curl-femoral-sentado',
@@ -366,7 +366,7 @@ const BASE_EXERCISE_CATALOG: BaseGroup[] = [
         suggestedSets: 3,
         reps: '12-15',
         imageUrl:
-          'assets/images/Rutina C usuario1/Curl femoral sentado.webp',
+          'assets/images/rutinas/Curl femoral sentado.webp',
       },
       {
         id: 'elevacion-talones-sentado',
@@ -375,7 +375,7 @@ const BASE_EXERCISE_CATALOG: BaseGroup[] = [
         suggestedSets: 4,
         reps: '15-20',
         imageUrl:
-          'assets/images/Rutina C usuario1/Elevación de Talones Sentado en Máquina.png',
+          'assets/images/rutinas/Elevación de Talones Sentado en Máquina.png',
       },
       {
         id: 'abductores-maquina',
@@ -383,7 +383,7 @@ const BASE_EXERCISE_CATALOG: BaseGroup[] = [
         name: 'Abductores en maquina',
         suggestedSets: 3,
         reps: '12-15',
-        imageUrl: 'assets/images/Rutina C usuario1/Abductores en maquina.png',
+        imageUrl: 'assets/images/rutinas/Abductores en maquina.png',
       },
       ...LEGS_EXTRA,
     ],
